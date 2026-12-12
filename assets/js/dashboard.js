@@ -2162,7 +2162,7 @@
     document.getElementById("customer-phone").required = !foodOnly;
     document.getElementById("customer-name").required = !foodOnly;
     document.getElementById("save-button").textContent = foodOnly ? "Save Food Order" : "Save session";
-    const floorSection=document.getElementById("ns-floor-section");if(floorSection)floorSection.hidden=foodOnly;
+    const floorSection=document.getElementById("ns-floor-section");if(floorSection)floorSection.hidden=false;
     window.CafeFloorPlan?.render();
     if (foodOnly) document.getElementById("station-conflict-warning").classList.add("hidden");
     else {
@@ -7577,8 +7577,41 @@
     else {container.appendChild(buildExtraStationRow("ns",station.name,Number(document.getElementById("duration-minutes").value)||60,station.rate,stations,document.getElementById("start-time").value,""));}
     refreshExtraStations("ns");updateStationConflictUI();calculateAmount();window.CafeFloorPlan?.render();
   }
+  let newSessionReturnFocus = null;
+  function openNewSessionModal(stationName = "") {
+    const modal = document.getElementById("new-session-modal");
+    if (!modal) return;
+    if (!modal.classList.contains("show")) {
+      const mapButtons = [...document.querySelectorAll("#new-session-floor-map button[data-station],#new-session-floor-map-extras button[data-station]")];
+      newSessionReturnFocus = mapButtons.find(button => button.dataset.station === stationName)
+        || document.getElementById("ns-food-only-open");
+    }
+    const summary = document.getElementById("ns-modal-station-summary");
+    const foodOnly = document.getElementById("ns-is-food-only")?.checked;
+    if (summary) summary.textContent = foodOnly ? "Food-only sale" : (selectedCabins().join(", ") || stationName || "Choose a cabin on the map");
+    modal.classList.add("show");
+    requestAnimationFrame(() => document.getElementById("customer-name")?.focus());
+  }
+  function closeNewSessionModal() {
+    const modal = document.getElementById("new-session-modal");
+    if (!modal?.classList.contains("show")) return;
+    modal.classList.remove("show");
+    const sessionPage = document.getElementById("page-new-session");
+    const focusTarget = sessionPage?.classList.contains("active") && newSessionReturnFocus?.isConnected
+      ? newSessionReturnFocus
+      : document.querySelector("#new-session-floor-map button[data-station]:not([disabled])") || document.getElementById("ns-food-only-open");
+    focusTarget?.focus();
+    newSessionReturnFocus = null;
+  }
   function chooseCabin(name,mode) {
     const station=stations.find(s=>s.name===name&&s.active);if(!station)return;
+    if(mode==="session") {
+      const foodOnlyToggle = document.getElementById("ns-is-food-only");
+      if (foodOnlyToggle?.checked) { foodOnlyToggle.checked = false; updateNsFoodOnlyState(); }
+      toggleCabinSelection(name);
+      openNewSessionModal(name);
+      return;
+    }
     if(mode!=="session") {
       const state=cabinMapState(station,mode);if(state.record){openEditModal(state.record);return;}
       if(mode==="booking"&&!cabinWindow("booking",name)){showToast("Choose the booking date, start time and duration first.");return;}
@@ -7590,7 +7623,7 @@
         document.getElementById("start-time").value=document.getElementById("booking-map-time").value;
         document.getElementById("duration-minutes").value=document.getElementById("booking-map-duration").value;
       } else if(!hasDraft) {window._setSessionBaseDate?.(0);document.getElementById("session-status").value="Active";document.getElementById("start-time").value=timeInputValue(new Date());}
-      syncEndFromDuration("start-time","duration-minutes","end-time");toggleCabinSelection(name,true);switchPage("page-new-session");document.getElementById("customer-name").focus();return;
+      syncEndFromDuration("start-time","duration-minutes","end-time");toggleCabinSelection(name,true);switchPage("page-new-session");openNewSessionModal(name);return;
     }
     toggleCabinSelection(name);
   }
@@ -10515,6 +10548,8 @@ Here is the menu image:`;
         clearFrContainer("food-order-list");
         addFrRow("food-order-list");
         clearExtraStations("ns");
+        closeNewSessionModal();
+        window.CafeFloorPlan?.render();
         const nsCtrlInp = document.getElementById("ns-extra-controllers");
         if (nsCtrlInp) { nsCtrlInp.value = 0; }
         calculateAmount();
@@ -10662,7 +10697,24 @@ Here is the menu image:`;
     addFrRow("waiting-food-rows");
 
     // ---- Extra Stations: Add-button listeners ----
-    document.getElementById("ns-add-extra-station")?.addEventListener("click",()=>{document.getElementById("ns-floor-section").scrollIntoView({behavior:"smooth",block:"center"});document.querySelector("#new-session-floor-map button")?.focus();showToast("Click another cabin on the map to add it.");});
+    const newSessionModal = document.getElementById("new-session-modal");
+    document.getElementById("ns-modal-close")?.addEventListener("click", closeNewSessionModal);
+    newSessionModal?.addEventListener("click", event => { if (event.target === newSessionModal) closeNewSessionModal(); });
+    newSessionModal?.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.preventDefault(); closeNewSessionModal(); return; }
+      if (event.key !== "Tab") return;
+      const focusable = [...newSessionModal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])')].filter(el => el.offsetParent !== null);
+      const first = focusable[0], last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    });
+    document.getElementById("ns-food-only-open")?.addEventListener("click", event => {
+      const toggle = document.getElementById("ns-is-food-only");
+      if (toggle && !toggle.checked) { toggle.checked = true; updateNsFoodOnlyState(); }
+      openNewSessionModal();
+      newSessionReturnFocus = event.currentTarget;
+    });
+    document.getElementById("ns-add-extra-station")?.addEventListener("click",()=>{closeNewSessionModal();document.getElementById("ns-floor-section").scrollIntoView({behavior:"smooth",block:"center"});document.querySelector("#new-session-floor-map button")?.focus();showToast("Click another cabin on the map to add it.");});
     document.getElementById("edit-add-extra-station")?.addEventListener("click", () => {
       const container = document.getElementById("edit-extra-stations-rows");
       if (container) {
