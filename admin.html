@@ -42,7 +42,6 @@
     [data-theme="light"] #page-food-partners .text-amber-300 { color: #92400e !important; }
     [data-theme="light"] #page-food-partners .text-purple-300 { color: #6b21a8 !important; }
     [data-theme="light"] #overview-food-sources-btn { background: var(--panel-soft) !important; color: var(--text-primary) !important; border-color: var(--line) !important; }
-    #ac-legacy-compat { display: none !important; }
     .loyalty-visit-table { table-layout: fixed; min-width: 640px; }
     .loyalty-visit-table th, .loyalty-visit-table td { text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
     .loyalty-visit-table th, .loyalty-visit-table td:nth-child(-n+2) { white-space: nowrap; }
@@ -415,11 +414,6 @@
       color: #10141e !important;
       box-shadow: 0 12px 32px rgba(0,0,0,0.12) !important;
     }
-    [data-theme="light"] #capital-sql-alert {
-      background-color: #fffbeb !important;
-      border-color: #f59e0b !important;
-      color: #92400e !important;
-    }
     [data-theme="light"] .delete-confirm {
       background-color: #ffffff !important;
       border-color: #c0cfe8 !important;
@@ -453,7 +447,6 @@
     [data-theme="light"] #staff-reset-pw-modal .panel,
     [data-theme="light"] #checkout-modal .panel,
     [data-theme="light"] #quick-food-modal .panel,
-    [data-theme="light"] #expense-edit-modal .panel,
     [data-theme="light"] #edit-session-modal .panel,
     [data-theme="light"] #missing-record-modal .panel,
     [data-theme="light"] #waiting-edit-modal .panel,
@@ -1055,7 +1048,6 @@
               <i data-lucide="plus-circle" width="17" height="17"></i> New Session
             </button>
             <button id="overview-food-sources-btn" type="button" class="admin-only flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-800/60 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-[#d8ff45] transition cursor-pointer"><i data-lucide="store" width="16" height="16"></i> Food Sources &amp; Partners</button>
-            <button id="overview-archive-open" type="button" class="inv-button admin-only">Archive &amp; cleanup</button>
             <button id="overview-loyalty-btn" type="button" class="inv-button">ChillPill Loyalty</button>
             <button id="overview-expense-btn" type="button" class="inv-button">+ Record Daily Expense</button>
             <button id="overview-lounge-log-btn" type="button"
@@ -2006,7 +1998,6 @@
                       </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs">
-                      <input id="partner-bros-commission" type="hidden" min="0" max="100" value="0" class="form-control text-xs py-1.5 mono font-semibold">
                       <div>
                         <label class="block text-slate-400 mb-1" for="partner-bros-phone">WhatsApp Number</label>
                         <input id="partner-bros-phone" type="text" value="+977 9841268666" class="form-control text-xs py-1.5" required>
@@ -2027,7 +2018,6 @@
                       </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs">
-                      <input id="partner-bardali-commission" type="hidden" min="0" max="100" value="0" class="form-control text-xs py-1.5 mono font-semibold">
                       <div>
                         <label class="block text-slate-400 mb-1" for="partner-bardali-phone">WhatsApp Number</label>
                         <input id="partner-bardali-phone" type="text" placeholder="Enter number when confirmed..." class="form-control text-xs py-1.5">
@@ -2066,332 +2056,6 @@
  <details class="inv-surface p-4"><summary class="font-bold cursor-pointer">Admin correction history</summary><p class="inv-muted text-xs my-2">Latest 200 changes, with the original values, replacement values, reason and admin.</p><div class="overflow-x-auto"><table class="inv-table w-full text-xs"><thead><tr><th>When (Nepal)</th><th>Record / changes</th><th>Reason</th><th>Admin</th></tr></thead><tbody id="ac-corrections"></tbody></table></div></details>
 </div>
 
-<div hidden aria-hidden="true" id="ac-legacy-compat">
-          <!-- Top Overview KPI Cards -->
-          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <article class="panel rounded-2xl p-4 border-l-4 border-l-[#d8ff45]">
-              <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Initial Seed Capital</span>
-                <i data-lucide="shield-check" class="text-[#d8ff45]" width="18" height="18"></i>
-              </div>
-              <p id="kpi-initial-capital" class="mono text-2xl font-bold mt-2 text-white">रु 0</p>
-              <p class="text-xs text-slate-400 mt-1">Remaining fund: <span id="kpi-remaining-capital" class="mono font-bold text-[#d8ff45]">रु 0</span></p>
-            </article>
-
-            <article class="panel rounded-2xl p-4 border-l-4 border-l-amber-400">
-              <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider text-amber-300 font-semibold">Partner Money Owed</span>
-                <i data-lucide="hand-coins" class="text-amber-300" width="18" height="18"></i>
-              </div>
-              <p id="kpi-partner-pending" class="mono text-2xl font-bold mt-2 text-amber-300">रु 0</p>
-              <p class="text-xs text-slate-400 mt-1">Total personal spending: <span id="kpi-partner-total" class="mono">रु 0</span></p>
-            </article>
-
-            <article class="panel rounded-2xl p-4 border-l-4 border-l-sky-400">
-              <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Initial Setup &amp; Build</span>
-                <i data-lucide="hammer" class="text-sky-300" width="18" height="18"></i>
-              </div>
-              <p id="kpi-setup-expenses" class="mono text-2xl font-bold mt-2 text-sky-300">रु 0</p>
-              <p class="text-xs text-slate-400 mt-1">TVs, PS5, Sofas, Machines, Build</p>
-            </article>
-
-            <article class="panel rounded-2xl p-4 border-l-4 border-l-purple-400">
-              <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider text-purple-300 font-semibold">Cafe Revenue Expenses</span>
-                <i data-lucide="receipt" class="text-purple-300" width="18" height="18"></i>
-              </div>
-              <p id="kpi-revenue-expenses" class="mono text-2xl font-bold mt-2 text-purple-300">रु 0</p>
-              <p class="text-xs text-slate-400 mt-1">Reimbursed to partners: <span id="kpi-reimbursed-total" class="mono text-emerald-400">रु 0</span></p>
-            </article>
-          </div>
-
-          <!-- Partner Seed Capital / Initial Investment Panel -->
-          <div class="panel rounded-2xl p-5 mb-6 border border-slate-700/80">
-            <!-- Collapsible Header -->
-            <button type="button" id="btn-toggle-capital-section" class="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left group">
-              <div class="flex-1">
-                <div class="flex items-center gap-2 mb-0.5">
-                  <p class="mono text-xs font-bold tracking-[.16em] text-[#d8ff45]">SEED CAPITAL &amp; EQUITY</p>
-                  <span id="capital-partner-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#d8ff45]/15 text-[#d8ff45] border border-[#d8ff45]/30">0 Partners</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-bold text-lg">Partner Seed Capital Investments</h3>
-                  <i id="capital-collapse-icon" data-lucide="chevron-down" width="16" height="16" class="text-slate-400 transition-transform duration-200 shrink-0" style="transform:rotate(-90deg)"></i>
-                </div>
-                <p class="text-xs text-slate-400 mt-0.5">Click to expand — see committed amounts, equity progress bars &amp; contribution history.</p>
-              </div>
-            </button>
-
-            <!-- Collapsible Body (hidden by default) -->
-            <div id="capital-section-body" class="hidden mt-5">
-              <!-- Action Buttons -->
-              <div class="flex flex-wrap items-center gap-2 mb-4">
-                <button type="button" id="btn-toggle-capital-form" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#d8ff45] text-slate-950 hover:bg-[#c6f030] transition-colors">
-                  <i data-lucide="plus" width="14" height="14"></i> Add Contribution
-                </button>
-                <button type="button" id="btn-toggle-committed-form" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600 text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45] transition-colors">
-                  <i data-lucide="target" width="14" height="14"></i> Edit Committed Amounts
-                </button>
-              </div>
-
-              <!-- Edit Committed Amounts Form -->
-              <form id="capital-committed-form" class="hidden mb-5 p-4 rounded-xl bg-[#0d121c] border border-slate-700/80 space-y-3">
-                <div class="flex items-start justify-between border-b border-slate-800 pb-2 gap-3">
-                  <div>
-                    <p class="text-xs font-bold text-slate-200">Edit Committed Amounts per Partner</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Set the 100% target each partner committed to invest. Progress bars will show paid vs committed.</p>
-                  </div>
-                  <button type="button" id="btn-close-committed-form" class="text-xs text-slate-400 hover:text-white shrink-0">&times; Close</button>
-                </div>
-                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <div class="committed-row" data-partner="Sujan">
-                    <label class="block text-xs text-slate-400 mb-1">Sujan (रु)</label>
-                    <input type="number" min="0" step="1000" class="form-control" placeholder="e.g. 200000">
-                  </div>
-                  <div class="committed-row" data-partner="Sushil">
-                    <label class="block text-xs text-slate-400 mb-1">Sushil (रु)</label>
-                    <input type="number" min="0" step="1000" class="form-control" placeholder="e.g. 200000">
-                  </div>
-                  <div class="committed-row" data-partner="Prakash Kandel">
-                    <label class="block text-xs text-slate-400 mb-1">Prakash Kandel (रु)</label>
-                    <input type="number" min="0" step="1000" class="form-control" placeholder="e.g. 400000">
-                  </div>
-                  <div class="committed-row" data-partner="Abinash Karki">
-                    <label class="block text-xs text-slate-400 mb-1">Abinash Karki (रु)</label>
-                    <input type="number" min="0" step="1000" class="form-control" placeholder="e.g. 400000">
-                  </div>
-                  <div class="committed-row" data-partner="Easymoto">
-                    <label class="block text-xs text-slate-400 mb-1">Easymoto (रु)</label>
-                    <input type="number" min="0" step="1000" class="form-control" placeholder="e.g. 300000">
-                  </div>
-                </div>
-                <p class="text-[11px] text-slate-500">To add a partner not listed, first record a contribution from them then set their committed amount here.</p>
-                <div class="flex justify-end gap-2 pt-1">
-                  <button type="button" onclick="document.getElementById('capital-committed-form').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:text-white">Cancel</button>
-                  <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#d8ff45] text-slate-950 hover:bg-[#c6f030]">Save Committed Amounts</button>
-                </div>
-              </form>
-
-              <!-- Add Capital Investment Form (Collapsible) -->
-              <form id="capital-form" class="hidden mb-5 p-4 rounded-xl bg-[#0d121c] border border-slate-700/80 space-y-3">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <p class="text-xs font-bold text-slate-200">Record Partner Seed Contribution</p>
-                  <button type="button" id="btn-close-capital-form" class="text-xs text-slate-400 hover:text-white">&times; Close</button>
-                </div>
-                <div class="grid sm:grid-cols-4 gap-3">
-                  <div>
-                    <label class="block text-xs text-slate-400 mb-1" for="capital-partner-name">Partner Name *</label>
-                    <input id="capital-partner-name" type="text" class="form-control" placeholder="e.g. Sujan or Partner 1" required list="partner-names-list">
-                  </div>
-                  <div>
-                    <label class="block text-xs text-slate-400 mb-1" for="capital-amount">Amount (रु) *</label>
-                    <input id="capital-amount" type="number" min="0" step="any" class="form-control" placeholder="e.g. 500000" required>
-                  </div>
-                  <div>
-                    <label class="block text-xs text-slate-400 mb-1" for="capital-date">Contribution Date</label>
-                    <input id="capital-date" type="date" class="form-control">
-                  </div>
-                  <div>
-                    <label class="block text-xs text-slate-400 mb-1" for="capital-notes">Notes / Reference</label>
-                    <input id="capital-notes" type="text" class="form-control" placeholder="Bank deposit, cheque, cash...">
-                  </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-1">
-                  <button type="button" id="btn-cancel-capital" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:text-white">Cancel</button>
-                  <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#d8ff45] text-slate-950 hover:bg-[#c6f030]">Save Contribution</button>
-                </div>
-              </form>
-
-              <!-- SQL helper alert if table not found -->
-              <div id="capital-sql-alert" class="hidden mb-4 p-3 rounded-xl bg-amber-950/40 border border-amber-500/50 text-xs text-amber-200">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span>The <code>capital_contributions</code> table was not detected in Supabase. Run the quick SQL script in Supabase SQL Editor.</span>
-                  <div class="flex items-center gap-2 self-start sm:self-auto">
-                    <button type="button" id="btn-recheck-capital" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] whitespace-nowrap">Re-check</button>
-                    <button type="button" id="btn-copy-capital-sql" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] whitespace-nowrap">Copy SQL</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Partner Seed Contributions Breakdown Cards -->
-              <div id="capital-partners-list" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
-              <p id="capital-partners-empty" class="text-sm text-slate-400 py-3 text-center border border-dashed border-slate-800 rounded-xl">No partner seed capital contributions recorded yet. Click <strong>"Add Contribution"</strong> above to register partner investments.</p>
-
-              <!-- Detailed Table of Capital Contributions -->
-              <div id="capital-table-wrap" class="mt-4 pt-3 border-t border-slate-800/80 hidden">
-                <div class="flex items-center justify-between mb-2">
-                  <p class="text-xs font-semibold text-slate-300">Investment History Entries</p>
-                  <span id="capital-total-label" class="mono text-xs text-[#d8ff45] font-bold"></span>
-                </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left">
-                    <thead>
-                      <tr class="text-[11px] text-slate-400 border-b border-slate-800">
-                        <th class="py-2 px-3">Date</th>
-                        <th class="py-2 px-3">Partner</th>
-                        <th class="py-2 px-3">Notes</th>
-                        <th class="py-2 px-3 text-right">Amount</th>
-                        <th class="py-2 px-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody id="capital-tbody" class="divide-y divide-slate-800/50"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Datalist for Partner Names autocomplete across capital & expenses -->
-          <datalist id="partner-names-list"></datalist>
-
-          <!-- Partner Reimbursement Summary Bar -->
-          <div class="panel rounded-2xl p-5 mb-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <p class="mono text-xs font-bold tracking-[.16em] text-[#d8ff45]">PARTNER BALANCES</p>
-                <h3 class="font-bold text-lg mt-0.5">Partner Out-of-Pocket Reimbursements</h3>
-                <p class="text-xs text-slate-400">Keep record of partner personal spending so it can be cleanly returned from cafe revenue.</p>
-              </div>
-            </div>
-            <div id="partner-summary-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-            <p id="partner-summary-empty" class="text-sm text-slate-400">No partner personal expenses recorded yet.</p>
-          </div>
-
-          <!-- Add Expense Form -->
-          <div class="panel rounded-2xl p-5 mb-6">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <p class="mono text-xs font-bold tracking-[.16em] text-[#d8ff45]">RECORD AN EXPENSE</p>
-                <h3 class="font-bold text-lg mt-0.5">New Expense Entry</h3>
-              </div>
-              <span class="text-xs text-slate-500">Auto-calculated</span>
-            </div>
-
-            <!-- Quick presets chips -->
-            <div class="mb-4">
-              <span class="text-xs text-slate-400 block mb-1.5 font-medium">Quick suggestions for initial build &amp; cafe items:</span>
-              <div class="flex flex-wrap gap-1.5" id="expense-quick-chips">
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="55-inch 4K TV" data-cat="TVs &amp; Consoles">📺 55" 4K TV</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="PS5 Disc Console" data-cat="TVs &amp; Consoles">🎮 PS5 Console</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Custom Gaming Sofa" data-cat="Furniture &amp; Seating">🛋️ Gaming Sofa</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Commercial Espresso Machine" data-cat="Kitchen &amp; Cafe Appliances">☕ Espresso Machine</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Deep Freeze Refrigerator" data-cat="Kitchen &amp; Cafe Appliances">❄️ Refrigerator</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Microwave / Baking Oven" data-cat="Kitchen &amp; Cafe Appliances">🍳 Oven</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="RGB Neon &amp; Lighting" data-cat="Lighting, Design &amp; Decor">💡 Lighting &amp; Decor</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Cabin Carpentry &amp; Partitions" data-cat="Initial Setup &amp; Build">🔨 Initial Civil Build</button>
-                <button type="button" class="expense-chip rounded-lg border border-slate-700 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-[#d8ff45] hover:text-[#d8ff45]" data-title="Coffee Beans &amp; Milk Supplies" data-cat="Cafe Stock &amp; Inventory">📦 Daily Stock</button>
-              </div>
-            </div>
-
-            <form id="expense-form" class="space-y-4">
-              <div class="grid sm:grid-cols-3 gap-3">
-                <div class="sm:col-span-2">
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-title">Expense item / description *</label>
-                  <input id="expense-title" type="text" class="form-control" placeholder="e.g. 55-inch 4K TV" required>
-                </div>
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-category">Category *</label>
-                  <select id="expense-category" class="form-control" required>
-                    <option value="Initial Setup &amp; Build">Initial Setup &amp; Build</option>
-                    <option value="TVs &amp; Consoles">TVs &amp; Consoles (PS5/TV)</option>
-                    <option value="Furniture &amp; Seating">Furniture &amp; Seating (Sofa/Tables)</option>
-                    <option value="Kitchen &amp; Cafe Appliances">Kitchen &amp; Appliances (Coffee, Fridge, Oven)</option>
-                    <option value="Lighting, Design &amp; Decor">Lighting, Design &amp; Decor</option>
-                    <option value="Cafe Stock &amp; Inventory">Cafe Stock &amp; Supplies</option>
-                    <option value="Rent &amp; Utilities">Rent &amp; Utilities</option>
-                    <option value="Repairs &amp; Maintenance">Repairs &amp; Maintenance</option>
-                    <option value="Marketing &amp; Signage">Marketing &amp; Signage</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid sm:grid-cols-3 gap-3">
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-amount">Amount (रु) *</label>
-                  <input id="expense-amount" type="number" min="0" step="any" class="form-control" placeholder="0" required>
-                </div>
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-source">Paid From (Funding Source) *</label>
-                  <select id="expense-source" class="form-control" required>
-                    <option value="partner_personal">Partner Personal Money (Return from revenue)</option>
-                    <option value="initial_capital">Initial Seed Capital Pool</option>
-                    <option value="cafe_revenue">ChillPill Cafe Revenue (Operating Cost)</option>
-                  </select>
-                </div>
-                <div id="expense-partner-wrap">
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-partner-name">Partner Name *</label>
-                  <input id="expense-partner-name" type="text" class="form-control" placeholder="e.g. Partner 1 or Partner Name" list="partner-names-list">
-                </div>
-              </div>
-
-              <div class="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-date">Date &amp; Time</label>
-                  <input id="expense-date" type="datetime-local" class="form-control">
-                </div>
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1" for="expense-notes">Notes / Receipt reference</label>
-                  <input id="expense-notes" type="text" class="form-control" placeholder="Bill no, vendor, or notes">
-                </div>
-              </div>
-
-              <button type="submit" class="w-full rounded-xl py-3 font-bold flex items-center justify-center gap-2" style="background:#d8ff45;color:#10141e;">
-                <i data-lucide="plus-circle" width="16" height="16"></i> Record Expense
-              </button>
-            </form>
-          </div>
-
-          <!-- Expense Records Table & Filters -->
-          <div class="panel rounded-2xl p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h3 class="font-bold text-lg">Expense Log</h3>
-                <p class="text-xs text-slate-400">All recorded expenses across initial capital, partners, and cafe revenue.</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <select id="expense-filter-source" class="form-control text-xs py-1.5 px-3 min-h-0 w-auto">
-                  <option value="all">All Funding Sources</option>
-                  <option value="partner_personal">Partner Personal (All)</option>
-                  <option value="partner_unreimbursed">Partner (Pending Return)</option>
-                  <option value="partner_reimbursed">Partner (Reimbursed)</option>
-                  <option value="initial_capital">Initial Capital (15L)</option>
-                  <option value="cafe_revenue">Cafe Revenue</option>
-                </select>
-                <select id="expense-filter-category" class="form-control text-xs py-1.5 px-3 min-h-0 w-auto">
-                  <option value="all">All Categories</option>
-                  <option value="Initial Setup &amp; Build">Initial Setup &amp; Build</option>
-                  <option value="TVs &amp; Consoles">TVs &amp; Consoles</option>
-                  <option value="Furniture &amp; Seating">Furniture &amp; Seating</option>
-                  <option value="Kitchen &amp; Cafe Appliances">Kitchen &amp; Appliances</option>
-                  <option value="Lighting, Design &amp; Decor">Lighting &amp; Decor</option>
-                  <option value="Cafe Stock &amp; Inventory">Cafe Stock</option>
-                  <option value="Rent &amp; Utilities">Rent &amp; Utilities</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-            </div>
-
-            <div id="expenses-table-wrap" class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-700 text-slate-400 uppercase tracking-wider text-[10px]">
-                    <th class="py-2.5 px-3">Date</th>
-                    <th class="py-2.5 px-3">Item / Description</th>
-                    <th class="py-2.5 px-3">Category</th>
-                    <th class="py-2.5 px-3">Paid From / By</th>
-                    <th class="py-2.5 px-3 text-right">Amount</th>
-                    <th class="py-2.5 px-3 text-center">Status</th>
-                    <th class="py-2.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="expenses-tbody" class="divide-y divide-slate-800"></tbody>
-              </table>
-              <p id="expenses-empty" class="text-sm text-slate-400 py-6 text-center">No expenses recorded yet.</p>
-            </div>
-          </div>
-        </div>
 </section>
 
         <!-- ===================== NOTICES & EVENTS (admin) ===================== -->
@@ -2941,7 +2605,6 @@
               <div><label class="block text-sm font-medium mb-2" for="cms-hours">Opening hours</label><input id="cms-hours" class="form-control" type="text"></div>
               <div><label class="block text-sm font-medium mb-2" for="cms-whatsapp">WhatsApp number</label><input id="cms-whatsapp" class="form-control" type="text" placeholder="9779765130636"></div>
               <div><label class="block text-sm font-medium mb-2" for="cms-pan">PAN Number</label><input id="cms-pan" class="form-control" type="text" placeholder="625001462"></div>
-              <div><label class="block text-sm font-medium mb-2" for="cms-capital">Initial Setup Capital (रु)</label><input id="cms-capital" class="form-control" type="number" placeholder="1500000"></div>
               <div class="sm:col-span-2"><label class="block text-sm font-medium mb-2" for="cms-maps">Google Maps Link</label><input id="cms-maps" class="form-control" type="url" placeholder="https://maps.app.goo.gl/uBQnASzc9W2igYmh6"></div>
               <div class="sm:col-span-2"><label class="block text-sm font-medium mb-2" for="cms-whatsapp-message">Default WhatsApp message</label><textarea id="cms-whatsapp-message" class="form-control min-h-[70px]" rows="2"></textarea></div>
               <button type="submit" class="sm:col-span-2 rounded-xl py-3 font-bold" style="background:#d8ff45;color:#10141e;"><i data-lucide="save" width="16" height="16" class="inline mr-2"></i>Save content</button>
@@ -3306,72 +2969,6 @@
         <button id="quick-food-cancel" type="button" class="rounded-xl border border-slate-600 py-2.5 text-sm text-slate-300">Cancel</button>
         <button id="quick-food-save" type="button" class="rounded-xl py-2.5 font-bold" style="background:#d8ff45;color:#10141e;">Save order</button>
       </div>
-    </div>
-  </div>
-
-  <!-- ===================== EXPENSE EDIT MODAL ===================== -->
-  <div id="expense-edit-modal" class="modal-overlay">
-    <div class="panel rounded-2xl p-6 w-full max-w-lg" style="max-height:90vh;overflow-y:auto;">
-      <p class="mono text-xs font-bold tracking-[.16em] text-[#d8ff45]">EDIT EXPENSE</p>
-      <h3 id="exp-edit-heading" class="font-bold text-xl mt-1 mb-5">—</h3>
-      <form id="expense-edit-form" class="space-y-4">
-        <!-- Title -->
-        <div>
-          <label class="block text-xs text-slate-400 mb-1" for="exp-edit-title">Expense item / description *</label>
-          <input id="exp-edit-title" type="text" class="form-control" required>
-        </div>
-        <!-- Category + Amount -->
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1" for="exp-edit-category">Category *</label>
-            <select id="exp-edit-category" class="form-control" required>
-              <option value="Initial Setup &amp; Build">Initial Setup &amp; Build</option>
-              <option value="TVs &amp; Consoles">TVs &amp; Consoles (PS5/TV)</option>
-              <option value="Furniture &amp; Seating">Furniture &amp; Seating</option>
-              <option value="Kitchen &amp; Cafe Appliances">Kitchen &amp; Appliances</option>
-              <option value="Lighting, Design &amp; Decor">Lighting, Design &amp; Decor</option>
-              <option value="Cafe Stock &amp; Inventory">Cafe Stock &amp; Supplies</option>
-              <option value="Rent &amp; Utilities">Rent &amp; Utilities</option>
-              <option value="Repairs &amp; Maintenance">Repairs &amp; Maintenance</option>
-              <option value="Marketing &amp; Signage">Marketing &amp; Signage</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1" for="exp-edit-amount">Amount (रु) *</label>
-            <input id="exp-edit-amount" type="number" min="0" step="any" class="form-control" required>
-          </div>
-        </div>
-        <!-- Payment Source -->
-        <div>
-          <label class="block text-xs text-slate-400 mb-1" for="exp-edit-source">Paid From *</label>
-          <select id="exp-edit-source" class="form-control" required>
-            <option value="partner_personal">Partner Personal Money</option>
-            <option value="initial_capital">Initial Seed Capital Pool</option>
-            <option value="cafe_revenue">ChillPill Cafe Revenue</option>
-          </select>
-        </div>
-        <!-- Partner Name (shown only when partner_personal) -->
-        <div id="exp-edit-partner-wrap" class="hidden">
-          <label class="block text-xs text-slate-400 mb-1" for="exp-edit-partner-name">Partner Name *</label>
-          <input id="exp-edit-partner-name" type="text" class="form-control" placeholder="e.g. Partner Name">
-        </div>
-        <!-- Date -->
-        <div>
-          <label class="block text-xs text-slate-400 mb-1" for="exp-edit-date">Date &amp; Time</label>
-          <input id="exp-edit-date" type="datetime-local" class="form-control">
-        </div>
-        <!-- Notes -->
-        <div>
-          <label class="block text-xs text-slate-400 mb-1" for="exp-edit-notes">Notes / Receipt reference</label>
-          <input id="exp-edit-notes" type="text" class="form-control" placeholder="Bill no, vendor, or notes">
-        </div>
-        <!-- Actions -->
-        <div class="flex gap-3 pt-2">
-          <button type="submit" class="flex-1 rounded-xl py-3 font-bold" style="background:#d8ff45;color:#10141e;">Save changes</button>
-          <button type="button" id="exp-edit-cancel" class="flex-1 rounded-xl py-3 font-bold border border-slate-600 text-slate-300">Cancel</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -4924,73 +4521,7 @@
   </div>
   <!-- ===================== / RESET TOURNAMENT MODAL ===================== -->
 
-  <!-- ===================== TOURNAMENT EXPENSES & PRIZES FINANCIAL MODAL ===================== -->
-  <div id="tournament-expense-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-    <div class="panel rounded-3xl w-full max-w-lg p-6 space-y-4 border border-slate-700/80 shadow-2xl bg-[#0e1420]">
-      <div class="flex items-start justify-between pb-3 border-b border-slate-800">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-2xl bg-[#d8ff45]/15 border border-[#d8ff45]/40 flex items-center justify-center text-[#d8ff45] text-lg font-bold">
-            💰
-          </div>
-          <div>
-            <h3 class="font-bold text-base text-white">Record Tournament Expenses &amp; Payouts</h3>
-            <p id="texp-modal-subtitle" class="text-xs text-slate-400 mt-0.5">Track financial performance and net profit</p>
-          </div>
-        </div>
-        <button id="tournament-expense-modal-close" type="button" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
-      </div>
 
-      <form id="tournament-expense-form" class="space-y-4">
-        <input type="hidden" id="texp-tournament-id">
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Tournament Name</label>
-          <input type="text" id="texp-tournament-name" class="form-control text-xs" readonly>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Total Entry Fees (Gross)</label>
-            <input type="text" id="texp-entry-fees-gross" class="form-control text-xs mono font-bold text-slate-200" readonly>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Cash Prizes Paid (रु)</label>
-            <input type="number" id="texp-cash-prizes" min="0" step="1" class="form-control text-xs mono text-amber-300 font-bold" placeholder="0">
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Cafe Event Expenses (रु)</label>
-          <input type="number" id="texp-expenses-amount" min="0" step="1" class="form-control text-xs mono text-rose-300 font-bold" placeholder="0">
-          <p class="text-[11px] text-slate-500 mt-1">Expenses incurred by cafe: trophies, certificates, banners, refreshments, staff overtime, etc.</p>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Expenses Breakdown &amp; Notes</label>
-          <textarea id="texp-expenses-notes" rows="2" class="form-control text-xs" placeholder="e.g. Trophy: Rs 800, Cold Drinks for players: Rs 500, Poster print: Rs 200"></textarea>
-        </div>
-
-        <!-- Projected Profit Preview -->
-        <div class="p-3.5 rounded-xl border border-slate-700/80 bg-[#121927] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-300 font-semibold">Net Tournament Profit to Cafe</span>
-            <p class="text-[11px] text-slate-400">Gross Entry Fees &minus; (Prizes + Expenses)</p>
-          </div>
-          <div class="text-right">
-            <p id="texp-projected-profit" class="mono text-xl font-black text-[#d8ff45]">रु 0</p>
-          </div>
-        </div>
-
-        <p id="texp-form-msg" class="text-xs text-rose-400 min-h-[16px]"></p>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-          <button type="button" id="tournament-expense-modal-cancel" class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-700 text-slate-300 hover:text-white transition cursor-pointer">Cancel</button>
-          <button type="submit" id="texp-submit-btn" class="px-5 py-2 text-xs font-bold rounded-xl bg-[#d8ff45] text-[#10141e] hover:brightness-110 transition cursor-pointer">Save Financials</button>
-        </div>
-      </form>
-    </div>
-  </div>
-  <!-- ===================== / TOURNAMENT EXPENSES & PRIZES FINANCIAL MODAL ===================== -->
 
   <!-- ===================== LIVE DRAW CEREMONY MODAL ===================== -->
   <div id="live-draw-ceremony-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/95 backdrop-blur-md">

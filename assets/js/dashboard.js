@@ -14,7 +14,6 @@
   let records = [];
   let staffList = [];
   let expenses = [];
-  let capitalContributions = [];
   let adminNotices = [];
   let initialCapitalAmount = 0;
   let panNumber = CFG.PAN_NUMBER || "625001462";
@@ -389,7 +388,6 @@
       renderAllLists();
       if (typeof renderWaitingList === "function") renderWaitingList();
       if (typeof renderMenu === "function") renderMenu();
-      if (typeof renderExpensesTable === "function") renderExpensesTable();
       if (typeof renderRevenue === "function") renderRevenue();
       showToast("Data refreshed successfully!");
     } catch (err) {
@@ -1590,39 +1588,13 @@
   // ---------- partner restaurants (Bro's Burger, Bardali, ChillPill) ----------
   const PARTNER_STORAGE_KEY = "chillpill_partner_settings";
   const partnerSettings = {
-    bros_burger: { name: "Bro's Burger", commission: 20, whatsapp: "9779841268666" },
-    bardali: { name: "Bardali", commission: 0, whatsapp: "" },
-    get bros_burger_commission() { return this.bros_burger.commission; },
-    set bros_burger_commission(v) { this.bros_burger.commission = Number(v) || 0; },
+    bros_burger: { name: "Bro's Burger", whatsapp: "9779841268666" },
+    bardali: { name: "Bardali", whatsapp: "" },
     get bros_burger_whatsapp() { return this.bros_burger.whatsapp; },
     set bros_burger_whatsapp(v) { this.bros_burger.whatsapp = v || ""; },
-    get bardali_commission() { return this.bardali.commission; },
-    set bardali_commission(v) { this.bardali.commission = Number(v) || 0; },
     get bardali_whatsapp() { return this.bardali.whatsapp; },
     set bardali_whatsapp(v) { this.bardali.whatsapp = v || ""; }
   };
-
-  // Committed amounts per partner (stored in localStorage)
-  // Default: Sujan+Sushil combined=400k, Prakash=400k, Abinash=400k, Easymoto=300k
-  const CAPITAL_COMMITTED_KEY = "chillpill_capital_committed";
-  let capitalCommitted = {}; // { partnerName: committedAmount }
-
-  function loadCapitalCommitted() {
-    try {
-      const raw = localStorage.getItem(CAPITAL_COMMITTED_KEY);
-      if (raw) capitalCommitted = JSON.parse(raw) || {};
-    } catch (_) {}
-  }
-
-  function saveCapitalCommitted() {
-    try { localStorage.setItem(CAPITAL_COMMITTED_KEY, JSON.stringify(capitalCommitted)); } catch (_) {}
-  }
-
-  function getCommittedFor(partnerName) {
-    // Case-insensitive lookup
-    const key = Object.keys(capitalCommitted).find(k => k.trim().toLowerCase() === partnerName.trim().toLowerCase());
-    return key ? Number(capitalCommitted[key]) || 0 : 0;
-  }
 
   function loadPartnerSettings() {
     try {
@@ -1630,15 +1602,9 @@
       if (local) {
         const parsed = JSON.parse(local);
         if (parsed.bros_burger) {
-          if (parsed.bros_burger.commission != null) partnerSettings.bros_burger.commission = Number(parsed.bros_burger.commission);
           if (parsed.bros_burger.whatsapp != null) partnerSettings.bros_burger.whatsapp = parsed.bros_burger.whatsapp;
         }
         if (parsed.bardali) {
-          // If commission in localStorage is old default of 20, reset to 0
-          if (parsed.bardali.commission != null) {
-            const bComm = Number(parsed.bardali.commission);
-            partnerSettings.bardali.commission = (bComm === 20) ? 0 : bComm;
-          }
           if (parsed.bardali.whatsapp != null) partnerSettings.bardali.whatsapp = parsed.bardali.whatsapp;
         }
       }
@@ -1646,20 +1612,12 @@
   }
 
   function syncPartnerSettingsInputs() {
-    const brosComm = document.getElementById("partner-bros-commission");
     const brosPhone = document.getElementById("partner-bros-phone");
-    const bardaliComm = document.getElementById("partner-bardali-commission");
     const bardaliPhone = document.getElementById("partner-bardali-phone");
 
-    if (brosComm) brosComm.value = partnerSettings.bros_burger.commission;
     if (brosPhone) brosPhone.value = partnerSettings.bros_burger.whatsapp || "";
-    if (bardaliComm) bardaliComm.value = partnerSettings.bardali.commission;
     if (bardaliPhone) bardaliPhone.value = partnerSettings.bardali.whatsapp || "";
 
-    const brosBadge = document.getElementById("rev-bros-comm-rate-badge");
-    const bardaliBadge = document.getElementById("rev-bardali-comm-rate-badge");
-    if (brosBadge) brosBadge.textContent = `${partnerSettings.bros_burger.commission}% Comm`;
-    if (bardaliBadge) bardaliBadge.textContent = `${partnerSettings.bardali.commission}% Comm`;
   }
 
   function initPartnerSettingsForm() {
@@ -1669,14 +1627,10 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const brosComm = 0; // Partner revenue now uses actual daily bills.
       const brosPhone = (document.getElementById("partner-bros-phone").value || "").trim();
-      const bardaliComm = 0;
       const bardaliPhone = (document.getElementById("partner-bardali-phone").value || "").trim();
 
-      partnerSettings.bros_burger.commission = brosComm;
       partnerSettings.bros_burger.whatsapp = brosPhone;
-      partnerSettings.bardali.commission = bardaliComm;
       partnerSettings.bardali.whatsapp = bardaliPhone;
 
       localStorage.setItem(PARTNER_STORAGE_KEY, JSON.stringify(partnerSettings));
@@ -1691,9 +1645,7 @@
       if (sdkReady) {
         try {
           const { error } = await window.sb.from("settings").update({
-            bros_burger_commission: brosComm,
             bros_burger_whatsapp: brosPhone,
-            bardali_commission: bardaliComm,
             bardali_whatsapp: bardaliPhone,
             updated_at: new Date().toISOString()
           }).eq("id", 1);
@@ -8394,10 +8346,10 @@
 
     let totalChillpillFood = 0;
     let totalBrosGross = 0;
-    let totalBrosCommission = 0;
+    let totalBrosMargin = 0;
     let totalBrosPayable = 0;
     let totalBardaliGross = 0;
-    let totalBardaliCommission = 0;
+    let totalBardaliMargin = 0;
     let totalBardaliPayable = 0;
 
     periodPaid.forEach((r) => {
@@ -8424,18 +8376,18 @@
 
       totalChillpillFood += rev.chillpillFood;
       totalBrosGross += rev.brosGross;
-      totalBrosCommission += rev.brosCommission;
+      totalBrosMargin += rev.brosCommission;
       totalBrosPayable += rev.brosPayable;
       totalBardaliGross += rev.bardaliGross;
-      totalBardaliCommission += rev.bardaliCommission;
+      totalBardaliMargin += rev.bardaliCommission;
       totalBardaliPayable += rev.bardaliPayable;
     });
 
     const foodDays = window.FoodPartners.days().filter(g => filterRecordByPeriod({start_time:g.date+"T12:00:00+05:45"},revSelectedPeriod,revStartDate,revEndDate));
     foodDays.filter(g => g.orphanCost > 0).forEach(g => {
       totalNet -= g.orphanCost; totalFoodNet -= g.orphanCost;
-      if (g.source === "bros_burger") totalBrosCommission -= g.orphanCost;
-      if (g.source === "bardali") totalBardaliCommission -= g.orphanCost;
+      if (g.source === "bros_burger") totalBrosMargin -= g.orphanCost;
+      if (g.source === "bardali") totalBardaliMargin -= g.orphanCost;
     });
     totalBrosPayable = foodDays.filter(g=>g.source==="bros_burger").reduce((n,g)=>n+g.outstanding,0);
     totalBardaliPayable = foodDays.filter(g=>g.source==="bardali").reduce((n,g)=>n+g.outstanding,0);
@@ -8490,12 +8442,12 @@
       if (descEl) descEl.textContent = "Net earnings from station gaming time";
     } else if (revSelectedDept === "food") {
       if (revSelectedFoodSource === "bros_burger") {
-        if (totalEl) totalEl.textContent = inr(totalBrosCommission);
+        if (totalEl) totalEl.textContent = inr(totalBrosMargin);
         if (grossEl) grossEl.textContent = inr(totalBrosGross);
         if (badgeEl) badgeEl.textContent = "🍔 Bro's Burger Net Profit";
         if (descEl) descEl.textContent = "Customer collections minus actual Bro's Burger bills";
       } else if (revSelectedFoodSource === "bardali") {
-        if (totalEl) totalEl.textContent = inr(totalBardaliCommission);
+        if (totalEl) totalEl.textContent = inr(totalBardaliMargin);
         if (grossEl) grossEl.textContent = inr(totalBardaliGross);
         if (badgeEl) badgeEl.textContent = "🍽️ Bardali Net Profit";
         if (descEl) descEl.textContent = "Customer collections minus actual Bardali bills";
@@ -8703,19 +8655,11 @@
     const chillEl = document.getElementById("rev-food-chillpill-total");
     if (chillEl) chillEl.textContent = inr(totalChillpillFood);
 
-    const brosBadge = document.getElementById("rev-bros-comm-rate-badge");
-    if (brosBadge) brosBadge.textContent = `${partnerSettings.bros_burger_commission}% Comm`;
-    const brosCommEl = document.getElementById("rev-bros-commission-total");
-    if (brosCommEl) brosCommEl.textContent = inr(totalBrosCommission);
     const brosPayEl2 = document.getElementById("rev-bros-payable-total");
     if (brosPayEl2) brosPayEl2.textContent = inr(totalBrosPayable);
     const brosGrossEl = document.getElementById("rev-bros-gross-total");
     if (brosGrossEl) brosGrossEl.textContent = inr(totalBrosGross);
 
-    const bardaliBadge = document.getElementById("rev-bardali-comm-rate-badge");
-    if (bardaliBadge) bardaliBadge.textContent = `${partnerSettings.bardali_commission}% Comm`;
-    const bardaliCommEl = document.getElementById("rev-bardali-commission-total");
-    if (bardaliCommEl) bardaliCommEl.textContent = inr(totalBardaliCommission);
     const bardaliPayEl2 = document.getElementById("rev-bardali-payable-total");
     if (bardaliPayEl2) bardaliPayEl2.textContent = inr(totalBardaliPayable);
     const bardaliGrossEl = document.getElementById("rev-bardali-gross-total");
@@ -9390,8 +9334,6 @@
     document.getElementById("cms-whatsapp").value = settings.whatsapp_number || "";
     const panEl = document.getElementById("cms-pan");
     if (panEl) panEl.value = settings.pan_number || "";
-    const capEl = document.getElementById("cms-capital");
-    if (capEl) capEl.value = settings.initial_capital != null ? settings.initial_capital : "";
     const mapsEl = document.getElementById("cms-maps");
     if (mapsEl) mapsEl.value = settings.google_maps_url || "";
     document.getElementById("cms-whatsapp-message").value = settings.whatsapp_message || "";
@@ -9399,363 +9341,6 @@
   }
 
   // ---------- expenses & capital ----------
-  function renderExpenseKPIs() {
-    const capitalSpent = expenses.filter(e => e.payment_source === "initial_capital").reduce((s, e) => s + Number(e.amount), 0);
-    const setupSpent = expenses.filter(e => e.category === "Initial Setup & Build" || e.payment_source === "initial_capital").reduce((s, e) => s + Number(e.amount), 0);
-    const partnerTotal = expenses.filter(e => e.payment_source === "partner_personal").reduce((s, e) => s + Number(e.amount), 0);
-    const partnerReimbursed = expenses.filter(e => e.payment_source === "partner_personal" && e.reimbursement_status === "reimbursed").reduce((s, e) => s + Number(e.amount), 0);
-    const partnerPending = partnerTotal - partnerReimbursed;
-    const cafeRevExpenses = expenses.filter(e => e.payment_source === "cafe_revenue").reduce((s, e) => s + Number(e.amount), 0);
-
-    const totalContributedCapital = capitalContributions.reduce((s, c) => s + Number(c.amount || 0), 0);
-    const effectiveCapital = totalContributedCapital;
-    const remaining = Math.max(0, effectiveCapital - capitalSpent);
-
-    const el = (id) => document.getElementById(id);
-    el("kpi-initial-capital").textContent = inr(effectiveCapital);
-    el("kpi-remaining-capital").textContent = inr(remaining);
-    el("kpi-partner-pending").textContent = inr(partnerPending);
-    el("kpi-partner-total").textContent = inr(partnerTotal);
-    el("kpi-setup-expenses").textContent = inr(setupSpent);
-    el("kpi-revenue-expenses").textContent = inr(cafeRevExpenses);
-    el("kpi-reimbursed-total").textContent = inr(partnerReimbursed);
-  }
-
-  function renderPartnerNameDatalist() {
-    const datalist = document.getElementById("partner-names-list");
-    if (!datalist) return;
-    const names = new Set();
-    capitalContributions.forEach(c => { if (c.partner_name) names.add(c.partner_name.trim()); });
-    expenses.forEach(e => { if (e.paid_by_partner_name) names.add(e.paid_by_partner_name.trim()); });
-    datalist.innerHTML = Array.from(names).sort().map(n => `<option value="${n}">`).join("");
-  }
-
-  function renderCapitalContributions() {
-    const list = document.getElementById("capital-partners-list");
-    const empty = document.getElementById("capital-partners-empty");
-    const countBadge = document.getElementById("capital-partner-count-badge");
-    const tableWrap = document.getElementById("capital-table-wrap");
-    const tbody = document.getElementById("capital-tbody");
-    const totalLabel = document.getElementById("capital-total-label");
-
-    const totalCapital = capitalContributions.reduce((s, c) => s + Number(c.amount || 0), 0);
-    const partnerMap = {};
-
-    capitalContributions.forEach(c => {
-      const name = c.partner_name || "Anonymous";
-      if (!partnerMap[name]) partnerMap[name] = { total: 0, count: 0, latestDate: c.contribution_date };
-      partnerMap[name].total += Number(c.amount || 0);
-      partnerMap[name].count += 1;
-    });
-
-    const partners = Object.entries(partnerMap);
-    if (countBadge) {
-      countBadge.textContent = `${partners.length} Partner${partners.length === 1 ? "" : "s"}`;
-    }
-
-    if (empty) empty.classList.toggle("hidden", partners.length > 0);
-    if (tableWrap) tableWrap.classList.toggle("hidden", capitalContributions.length === 0);
-    if (totalLabel) totalLabel.textContent = `Total Seed Pool: ${inr(totalCapital)}`;
-
-    if (list) {
-      list.innerHTML = "";
-      partners.forEach(([name, data]) => {
-        const committed = getCommittedFor(name);
-        // If committed is set: show paid vs committed %; otherwise fall back to share of total paid
-        let pct, pctBar, committedLabel;
-        if (committed > 0) {
-          pct = ((data.total / committed) * 100).toFixed(1);
-          pctBar = Math.min(100, Number(pct));
-          committedLabel = `${inr(data.total)} of ${inr(committed)} committed`;
-        } else {
-          pct = totalCapital > 0 ? ((data.total / totalCapital) * 100).toFixed(1) : "0.0";
-          pctBar = Number(pct);
-          committedLabel = `${inr(data.total)} invested`;
-        }
-        const barColor = Number(pct) >= 100 ? "bg-emerald-400" : Number(pct) >= 50 ? "bg-[#d8ff45]" : "bg-amber-400";
-        const card = document.createElement("div");
-        card.className = "rounded-xl border border-slate-700 bg-[#111722] p-3.5 flex flex-col justify-between";
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center justify-between gap-1 mb-1">
-              <p class="font-semibold text-sm text-white truncate" title="${name}">${name}</p>
-              <span class="mono text-xs font-bold ${Number(pct) >= 100 ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30' : 'text-[#d8ff45] bg-[#d8ff45]/10 border-[#d8ff45]/30'} border px-1.5 py-0.5 rounded shrink-0">${pct}%</span>
-            </div>
-            <p class="text-xs text-slate-400">${committedLabel}</p>
-          </div>
-          <div class="mt-2.5">
-            <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div class="h-full rounded-full ${barColor} transition-all" style="width:${pctBar}%"></div>
-            </div>
-            <p class="text-[10px] text-slate-500 mt-1">${data.count} contribution${data.count > 1 ? "s" : ""}</p>
-          </div>`;
-        list.appendChild(card);
-      });
-    }
-
-    if (tbody) {
-      tbody.innerHTML = "";
-      capitalContributions.forEach(c => {
-        const tr = document.createElement("tr");
-        tr.className = "text-xs text-slate-300 hover:bg-slate-800/50";
-        const dateStr = c.contribution_date ? new Date(c.contribution_date).toLocaleDateString() : "—";
-        tr.innerHTML = `
-          <td class="py-2.5 px-3 whitespace-nowrap">${dateStr}</td>
-          <td class="py-2.5 px-3 font-semibold text-white">${c.partner_name}</td>
-          <td class="py-2.5 px-3 text-slate-400">${c.notes || "—"}</td>
-          <td class="py-2.5 px-3 text-right mono font-bold text-emerald-400">${inr(c.amount)}</td>
-          <td class="py-2.5 px-3 text-right whitespace-nowrap">
-            <button type="button" class="delete-cap-btn text-[10px] px-2 py-1 rounded border border-slate-700 text-red-400 hover:border-red-500">Delete</button>
-          </td>`;
-        tr.querySelector(".delete-cap-btn").addEventListener("click", async () => {
-          if (!confirm(`Delete capital contribution from "${c.partner_name}" (${inr(c.amount)})?`)) return;
-          const { error } = await window.sb.from("capital_contributions").delete().eq("id", c.id);
-          if (error) showToast("Could not delete capital contribution: " + error.message);
-          else {
-            showToast("Contribution deleted.");
-            fetchCapitalContributions();
-          }
-        });
-        tbody.appendChild(tr);
-      });
-    }
-
-    renderPartnerNameDatalist();
-    window.CafeAccounting.refresh();
-  }
-
-  async function fetchCapitalContributions() {
-    const alertEl = document.getElementById("capital-sql-alert");
-    try {
-      const { data, error } = await window.sb.from("capital_contributions").select("*").order("contribution_date", { ascending: false });
-      if (error) {
-        console.warn("[ChillPill] Could not load capital_contributions:", error);
-        if (alertEl && (error.code === "42P01" || (error.message && error.message.toLowerCase().includes("does not exist")))) {
-          alertEl.classList.remove("hidden");
-        }
-        return;
-      }
-      if (alertEl) alertEl.classList.add("hidden");
-      capitalContributions = data || [];
-      renderCapitalContributions();
-      renderExpenseKPIs();
-    } catch (err) {
-      console.warn("[ChillPill] Exception loading capital_contributions:", err);
-    }
-  }
-
-  function renderPartnerSummary() {
-    const list = document.getElementById("partner-summary-list");
-    const empty = document.getElementById("partner-summary-empty");
-    const partnerExpenses = expenses.filter(e => e.payment_source === "partner_personal" && e.paid_by_partner_name);
-    const partnerMap = {};
-    partnerExpenses.forEach(e => {
-      const name = e.paid_by_partner_name;
-      if (!partnerMap[name]) partnerMap[name] = { total: 0, reimbursed: 0, pending: 0 };
-      const amt = Number(e.amount);
-      partnerMap[name].total += amt;
-      if (e.reimbursement_status === "reimbursed") partnerMap[name].reimbursed += amt;
-      else partnerMap[name].pending += amt;
-    });
-    const partners = Object.entries(partnerMap);
-    empty.classList.toggle("hidden", partners.length > 0);
-    list.innerHTML = "";
-    partners.forEach(([name, bal]) => {
-      const pct = bal.total > 0 ? Math.round((bal.reimbursed / bal.total) * 100) : 0;
-      const card = document.createElement("div");
-      card.className = "rounded-xl border border-slate-700 bg-[#111722] p-3.5";
-      card.innerHTML = `
-        <p class="font-semibold text-sm mb-1">${name}</p>
-        <p class="text-xs text-slate-400">Spent: <span class="mono font-bold text-white">${inr(bal.total)}</span></p>
-        <p class="text-xs text-slate-400 mt-0.5">Returned: <span class="mono text-emerald-400">${inr(bal.reimbursed)}</span> · Pending: <span class="mono text-amber-300">${inr(bal.pending)}</span></p>
-        <div class="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-          <div class="h-full rounded-full bg-emerald-500" style="width:${pct}%"></div>
-        </div>
-        <p class="text-[10px] text-slate-500 mt-0.5">${pct}% reimbursed</p>`;
-      list.appendChild(card);
-    });
-  }
-
-  function renderExpensesTable() {
-    const srcFilter = document.getElementById("expense-filter-source").value;
-    const catFilter = document.getElementById("expense-filter-category").value;
-    let filtered = [...expenses];
-    if (srcFilter !== "all") {
-      if (srcFilter === "partner_unreimbursed") filtered = filtered.filter(e => e.payment_source === "partner_personal" && e.reimbursement_status !== "reimbursed");
-      else if (srcFilter === "partner_reimbursed") filtered = filtered.filter(e => e.payment_source === "partner_personal" && e.reimbursement_status === "reimbursed");
-      else filtered = filtered.filter(e => e.payment_source === srcFilter);
-    }
-    if (catFilter !== "all") filtered = filtered.filter(e => e.category === catFilter);
-
-    const tbody = document.getElementById("expenses-tbody");
-    const empty = document.getElementById("expenses-empty");
-    empty.classList.toggle("hidden", filtered.length > 0);
-    tbody.innerHTML = "";
-
-    filtered.forEach(exp => {
-      const date = exp.expense_date ? fmtDateTime(exp.expense_date) : "—";
-      const sourceLabel = exp.payment_source === "partner_personal"
-        ? `Partner: ${exp.paid_by_partner_name || "—"}`
-        : exp.payment_source === "initial_capital" ? "Initial Capital" : "Cafe Revenue";
-      const isPartner = exp.payment_source === "partner_personal";
-      const statusHtml = isPartner
-        ? (exp.reimbursement_status === "reimbursed"
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-400 text-[10px] font-semibold">Returned</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-amber-900/40 text-amber-300 text-[10px] font-semibold">Pending</span>`)
-        : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-semibold">—</span>`;
-      const reimburseBtnHtml = isPartner
-        ? `<button type="button" class="reimburse-btn text-[10px] px-2 py-1 rounded border border-slate-700 hover:border-emerald-500 hover:text-emerald-400">${exp.reimbursement_status === "reimbursed" ? "Undo" : "Mark Returned"}</button>`
-        : "";
-
-      const tr = document.createElement("tr");
-      tr.className = "text-xs text-slate-300 hover:bg-slate-800/50";
-      tr.innerHTML = `
-        <td class="py-2.5 px-3 whitespace-nowrap">${date}</td>
-        <td class="py-2.5 px-3">${exp.title}${exp.notes ? ` <span class="text-slate-500">· ${exp.notes}</span>` : ""}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap">${exp.category}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap">${sourceLabel}</td>
-        <td class="py-2.5 px-3 text-right mono font-bold">${inr(exp.amount)}</td>
-        <td class="py-2.5 px-3 text-center">${statusHtml}</td>
-        <td class="py-2.5 px-3 text-right whitespace-nowrap">
-          <div class="flex items-center justify-end gap-1">
-            ${reimburseBtnHtml}
-            <button type="button" class="edit-exp-btn text-[10px] px-2 py-1 rounded border border-slate-700 hover:border-[#d8ff45] hover:text-[#d8ff45]" title="Edit expense">
-              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="inline"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
-            <button type="button" class="delete-exp-btn text-[10px] px-2 py-1 rounded border border-slate-700 text-red-400 hover:border-red-500">Delete</button>
-          </div>
-        </td>`;
-
-      const reimburseBtn = tr.querySelector(".reimburse-btn");
-      if (reimburseBtn) {
-        reimburseBtn.addEventListener("click", async () => {
-          const newStatus = exp.reimbursement_status === "reimbursed" ? "unreimbursed" : "reimbursed";
-          const update = { reimbursement_status: newStatus };
-          if (newStatus === "reimbursed") {
-            update.reimbursed_at = new Date().toISOString();
-            update.reimbursed_by = currentStaff ? currentStaff.name : "Admin";
-          } else {
-            update.reimbursed_at = null;
-            update.reimbursed_by = null;
-          }
-          const { error } = await window.sb.from("expenses").update(update).eq("id", exp.id);
-          if (error) showToast("Could not update reimbursement status.");
-          else showToast(newStatus === "reimbursed" ? "Marked as returned." : "Reverted to pending.");
-        });
-      }
-
-      tr.querySelector(".edit-exp-btn").addEventListener("click", () => openExpenseEditModal(exp));
-
-      tr.querySelector(".delete-exp-btn").addEventListener("click", async () => {
-        if (!confirm(`Delete expense "${exp.title}" (${inr(exp.amount)})?`)) return;
-        const { error } = await window.sb.from("expenses").delete().eq("id", exp.id);
-        if (error) showToast("Could not delete this expense.");
-        else showToast("Expense deleted.");
-      });
-
-      tbody.appendChild(tr);
-    });
-  }
-
-  // ---------- expense edit modal ----------
-  let expEditTarget = null;
-
-  function openExpenseEditModal(exp) {
-    expEditTarget = exp;
-    document.getElementById("exp-edit-heading").textContent = exp.title;
-    document.getElementById("exp-edit-title").value = exp.title || "";
-    document.getElementById("exp-edit-category").value = exp.category || "Other";
-    document.getElementById("exp-edit-amount").value = exp.amount || "";
-    document.getElementById("exp-edit-source").value = exp.payment_source || "cafe_revenue";
-    document.getElementById("exp-edit-partner-name").value = exp.paid_by_partner_name || "";
-    document.getElementById("exp-edit-notes").value = exp.notes || "";
-
-    // Pre-fill date
-    if (exp.expense_date) {
-      const d = new Date(exp.expense_date);
-      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-      document.getElementById("exp-edit-date").value = local;
-    } else {
-      document.getElementById("exp-edit-date").value = "";
-    }
-
-    // Show/hide partner name field
-    const showPartner = exp.payment_source === "partner_personal";
-    document.getElementById("exp-edit-partner-wrap").classList.toggle("hidden", !showPartner);
-
-    document.getElementById("expense-edit-modal").classList.add("active");
-  }
-
-  function closeExpenseEditModal() {
-    document.getElementById("expense-edit-modal").classList.remove("active");
-    expEditTarget = null;
-  }
-
-  function initExpenseEditModal() {
-    const cancelBtn = document.getElementById("exp-edit-cancel");
-    const overlay = document.getElementById("expense-edit-modal");
-    const sourceSelect = document.getElementById("exp-edit-source");
-    const form = document.getElementById("expense-edit-form");
-    if (!cancelBtn || !overlay || !form) return;
-
-    cancelBtn.addEventListener("click", closeExpenseEditModal);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) closeExpenseEditModal();
-    });
-    sourceSelect.addEventListener("change", (e) => {
-      document.getElementById("exp-edit-partner-wrap").classList.toggle("hidden", e.target.value !== "partner_personal");
-    });
-
-    const SETUP_CATS = new Set([
-      "Initial Setup & Build", "TVs & Consoles", "Furniture & Seating",
-      "Kitchen & Cafe Appliances", "Lighting, Design & Decor"
-    ]);
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!expEditTarget) return;
-      const title = document.getElementById("exp-edit-title").value.trim();
-      const category = document.getElementById("exp-edit-category").value;
-      const amount = parseFloat(document.getElementById("exp-edit-amount").value);
-      const paymentSource = document.getElementById("exp-edit-source").value;
-      const partnerName = document.getElementById("exp-edit-partner-name").value.trim();
-      const dateVal = document.getElementById("exp-edit-date").value;
-      const notes = document.getElementById("exp-edit-notes").value.trim();
-
-      if (!title) return showToast("Title cannot be empty.");
-      if (isNaN(amount) || amount < 0) return showToast("Please enter a valid amount.");
-      if (paymentSource === "partner_personal" && !partnerName) return showToast("Please enter the partner name.");
-
-      const expenseDateIso = dateVal ? new Date(dateVal).toISOString() : (expEditTarget.expense_date || new Date().toISOString());
-      const update = {
-        type: SETUP_CATS.has(category) ? "setup" : "ongoing",
-        title,
-        category,
-        amount,
-        payment_source: paymentSource,
-        paid_by: paymentSource === "partner_personal" ? partnerName : (currentStaff ? currentStaff.name : "Admin"),
-        paid_by_partner_name: paymentSource === "partner_personal" ? partnerName : null,
-        expense_date: expenseDateIso,
-        date: expenseDateIso.slice(0, 10),
-        notes: notes || null,
-      };
-
-      const submitBtn = e.target.querySelector("[type=submit]");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Saving…";
-
-      const { error } = await window.sb.from("expenses").update(update).eq("id", expEditTarget.id);
-      if (error) {
-        showToast("Could not save expense: " + error.message);
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Save changes";
-      } else {
-        showToast("Expense updated.");
-        closeExpenseEditModal();
-      }
-    });
-  }
-
   async function fetchExpenses() {
     const { data, error } = await window.sb.from("expenses").select("*").order("expense_date", { ascending: false });
     if (error) {
@@ -9764,10 +9349,6 @@
       return;
     }
     expenses = data || [];
-    renderExpenseKPIs();
-    renderPartnerSummary();
-    renderExpensesTable();
-    renderPartnerNameDatalist();
   }
 
   // ---------- notices (admin) ----------
@@ -9963,9 +9544,7 @@
     const { data, error } = await window.sb.from("settings").select("*").eq("id", 1).maybeSingle();
     if (error || !data) return;
     cafeSettings = data;
-    if (data.bros_burger_commission != null) partnerSettings.bros_burger_commission = Number(data.bros_burger_commission);
     if (data.bros_burger_whatsapp != null) partnerSettings.bros_burger_whatsapp = data.bros_burger_whatsapp;
-    if (data.bardali_commission != null) partnerSettings.bardali_commission = Number(data.bardali_commission);
     if (data.bardali_whatsapp != null) partnerSettings.bardali_whatsapp = data.bardali_whatsapp;
     syncPartnerSettingsInputs();
     document.getElementById("admin-rate").value = data.default_rate;
@@ -10027,7 +9606,6 @@
       fetchTables(),
       fetchExpenses(),
       fetchNotices(),
-      fetchCapitalContributions(),
       fetchTournamentFinances(),
       typeof window._fetchTournaments === "function" ? window._fetchTournaments() : Promise.resolve()
     ]);
@@ -10067,7 +9645,7 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "tables" }, fetchTables)
       .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, async () => { await fetchExpenses(); window.CafeAccounting.load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "notices" }, fetchNotices)
-      .on("postgres_changes", { event: "*", schema: "public", table: "capital_contributions" }, async () => { await fetchCapitalContributions(); window.CafeAccounting.load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "capital_contributions" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "tournaments" }, async () => { await fetchTournamentFinances(); renderRevenue(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_players" }, async () => { await fetchTournamentFinances(); renderRevenue(); })
       .subscribe((status) => {
@@ -10104,238 +9682,9 @@
     initQuickFoodModal();
     initEditNoticeModal();
     initMissingRecordModal();
-    initExpenseEditModal();
     initRecordsFilter();
     initPartnerSettingsForm();
     switchPage("page-overview");
-
-    // --- Expense quick-chips, source toggle, form, and filters ---
-    document.querySelectorAll(".expense-chip").forEach((chip) =>
-      chip.addEventListener("click", () => {
-        document.getElementById("expense-title").value = chip.dataset.title || "";
-        const catSelect = document.getElementById("expense-category");
-        for (const opt of catSelect.options) {
-          if (opt.value === chip.dataset.cat) { catSelect.value = opt.value; break; }
-        }
-      })
-    );
-
-    const expSourceSelect = document.getElementById("expense-source");
-    const expPartnerWrap = document.getElementById("expense-partner-wrap");
-    function togglePartnerField() {
-      const show = expSourceSelect.value === "partner_personal";
-      expPartnerWrap.style.display = show ? "" : "none";
-      document.getElementById("expense-partner-name").required = show;
-    }
-    expSourceSelect.addEventListener("change", togglePartnerField);
-    togglePartnerField();
-
-    document.getElementById("expense-filter-source").addEventListener("change", renderExpensesTable);
-    document.getElementById("expense-filter-category").addEventListener("change", renderExpensesTable);
-
-    document.getElementById("expense-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!sdkReady) return showToast("Supabase isn't connected yet.");
-      const title = document.getElementById("expense-title").value.trim();
-      const category = document.getElementById("expense-category").value;
-      const amount = Math.max(0, Number(document.getElementById("expense-amount").value) || 0);
-      const paymentSource = expSourceSelect.value;
-      const partnerName = document.getElementById("expense-partner-name").value.trim();
-      const dateVal = document.getElementById("expense-date").value;
-      const notes = document.getElementById("expense-notes").value.trim();
-      if (!title || !amount) return showToast("Title and amount are required.");
-      if (paymentSource === "partner_personal" && !partnerName) return showToast("Please enter the partner name.");
-
-      // Derive type ('setup' | 'ongoing') from category to satisfy the DB check constraint
-      const SETUP_CATEGORIES = new Set([
-        "Initial Setup & Build",
-        "TVs & Consoles",
-        "Furniture & Seating",
-        "Kitchen & Cafe Appliances",
-        "Lighting, Design & Decor"
-      ]);
-      const expenseType = SETUP_CATEGORIES.has(category) ? "setup" : "ongoing";
-
-      const expenseDateIso = dateVal ? new Date(dateVal).toISOString() : new Date().toISOString();
-      const payload = {
-        type: expenseType,
-        title,
-        category,
-        amount,
-        payment_source: paymentSource,
-        paid_by: paymentSource === "partner_personal" ? partnerName : (currentStaff ? currentStaff.name : "Admin"),
-        paid_by_partner_name: paymentSource === "partner_personal" ? partnerName : null,
-        reimbursement_status: paymentSource === "partner_personal" ? "unreimbursed" : "not_applicable",
-        expense_date: expenseDateIso,
-        date: expenseDateIso.slice(0, 10), // date column (YYYY-MM-DD)
-        notes: notes || null,
-        created_by: currentStaff ? currentStaff.name : "Admin"
-      };
-      const { error } = await window.sb.from("expenses").insert(payload);
-      if (error) showToast("Could not record expense: " + error.message);
-      else {
-        event.target.reset();
-        togglePartnerField();
-        showToast("Expense recorded.");
-      }
-    });
-
-    // --- Partner Seed Capital Form & Actions ---
-    loadCapitalCommitted();
-    const capForm = document.getElementById("capital-form");
-    const toggleCapBtn = document.getElementById("btn-toggle-capital-form");
-    const closeCapBtn = document.getElementById("btn-close-capital-form");
-    const cancelCapBtn = document.getElementById("btn-cancel-capital");
-    const copyCapSqlBtn = document.getElementById("btn-copy-capital-sql");
-
-    // Seed Capital section collapse toggle
-    const capitalCollapseBtn = document.getElementById("btn-toggle-capital-section");
-    const capitalCollapseBody = document.getElementById("capital-section-body");
-    const capitalCollapseIcon = document.getElementById("capital-collapse-icon");
-    if (capitalCollapseBtn && capitalCollapseBody) {
-      capitalCollapseBtn.addEventListener("click", () => {
-        const isHidden = capitalCollapseBody.classList.toggle("hidden");
-        if (capitalCollapseIcon) capitalCollapseIcon.style.transform = isHidden ? "rotate(-90deg)" : "rotate(0deg)";
-      });
-    }
-
-    // Edit Committed Amounts form
-    const committedForm = document.getElementById("capital-committed-form");
-    const toggleCommittedBtn = document.getElementById("btn-toggle-committed-form");
-    const closeCommittedBtn = document.getElementById("btn-close-committed-form");
-    if (toggleCommittedBtn && committedForm) {
-      toggleCommittedBtn.addEventListener("click", () => {
-        committedForm.classList.toggle("hidden");
-        if (!committedForm.classList.contains("hidden")) {
-          // Pre-fill current values from stored committed map
-          committedForm.querySelectorAll(".committed-row").forEach(row => {
-            const name = row.dataset.partner;
-            const input = row.querySelector("input");
-            if (input && name) {
-              const val = getCommittedFor(name);
-              input.value = val > 0 ? val : "";
-            }
-          });
-        }
-      });
-    }
-    if (closeCommittedBtn && committedForm) {
-      closeCommittedBtn.addEventListener("click", () => committedForm.classList.add("hidden"));
-    }
-    if (committedForm) {
-      committedForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        committedForm.querySelectorAll(".committed-row").forEach(row => {
-          const name = row.dataset.partner;
-          const input = row.querySelector("input");
-          if (name && input) {
-            const val = Math.max(0, Number(input.value) || 0);
-            if (val > 0) capitalCommitted[name] = val;
-            else delete capitalCommitted[name];
-          }
-        });
-        saveCapitalCommitted();
-        renderCapitalContributions();
-        committedForm.classList.add("hidden");
-        showToast("Committed amounts updated.");
-      });
-    }
-
-    if (toggleCapBtn && capForm) {
-      toggleCapBtn.addEventListener("click", () => {
-        capForm.classList.toggle("hidden");
-        if (!capForm.classList.contains("hidden")) {
-          const nameInput = document.getElementById("capital-partner-name");
-          if (nameInput) nameInput.focus();
-        }
-      });
-    }
-
-    if (closeCapBtn && capForm) {
-      closeCapBtn.addEventListener("click", () => capForm.classList.add("hidden"));
-    }
-    if (cancelCapBtn && capForm) {
-      cancelCapBtn.addEventListener("click", () => capForm.classList.add("hidden"));
-    }
-
-    const recheckCapBtn = document.getElementById("btn-recheck-capital");
-    if (recheckCapBtn) {
-      recheckCapBtn.addEventListener("click", async () => {
-        showToast("Checking Supabase for capital_contributions table...");
-        await fetchCapitalContributions();
-        const alertEl = document.getElementById("capital-sql-alert");
-        if (alertEl && alertEl.classList.contains("hidden")) {
-          showToast("Table connected successfully!");
-        } else {
-          showToast("Table not detected yet. Run the copied SQL in Supabase SQL Editor first.");
-        }
-      });
-    }
-
-    if (copyCapSqlBtn) {
-      copyCapSqlBtn.addEventListener("click", async () => {
-        const sql = `create table if not exists public.capital_contributions (
-  id uuid primary key default gen_random_uuid(),
-  partner_name text not null,
-  amount numeric not null check (amount >= 0),
-  contribution_date date not null default current_date,
-  notes text,
-  created_at timestamptz not null default now()
-);
-create index if not exists capital_partner_idx on public.capital_contributions (partner_name);
-create index if not exists capital_date_idx on public.capital_contributions (contribution_date);
-alter table public.capital_contributions enable row level security;
-drop policy if exists "capital_all_anon" on public.capital_contributions;
-create policy "capital_all_anon" on public.capital_contributions for all using (true) with check (true);
-grant all on table public.capital_contributions to anon, authenticated, service_role;
-do $$
-begin
-  begin
-    alter publication supabase_realtime add table public.capital_contributions;
-  exception when duplicate_object then null;
-  end;
-end $$;
-notify pgrst, 'reload schema';`;
-        try {
-          await navigator.clipboard.writeText(sql);
-          showToast("SQL script copied! Paste and run it in Supabase SQL Editor.");
-        } catch {
-          showToast("Could not copy automatically. Check supabase/schema.sql.");
-        }
-      });
-    }
-
-    if (capForm) {
-      capForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (!sdkReady) return showToast("Supabase isn't connected yet.");
-        const partnerName = document.getElementById("capital-partner-name").value.trim();
-        const amount = Math.max(0, Number(document.getElementById("capital-amount").value) || 0);
-        const dateVal = document.getElementById("capital-date").value;
-        const notes = document.getElementById("capital-notes").value.trim();
-
-        if (!partnerName || !amount) {
-          return showToast("Please enter both a partner name and an amount.");
-        }
-
-        const payload = {
-          partner_name: partnerName,
-          amount: amount,
-          contribution_date: dateVal ? dateVal : new Date().toISOString().slice(0, 10),
-          notes: notes || null
-        };
-
-        const { error } = await window.sb.from("capital_contributions").insert(payload);
-        if (error) {
-          showToast("Could not record capital contribution: " + error.message);
-        } else {
-          capForm.reset();
-          capForm.classList.add("hidden");
-          showToast(`Recorded NPR ${amount.toLocaleString()} from ${partnerName}.`);
-          fetchCapitalContributions();
-        }
-      });
-    }
 
     // --- Admin notice form ---
     document.getElementById("admin-notice-form").addEventListener("submit", async (event) => {
