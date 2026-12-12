@@ -8,10 +8,12 @@
   <link rel="shortcut icon" href="assets/images/logo.png">
   <script src="assets/js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/cafe-floor-plan.css?v=20261118_01">
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,700;1,9..144,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <style>
     .inventory-page { color: var(--text-primary); }
@@ -388,81 +390,6 @@
     [data-theme="light"] .bg-\[\#161d2a\] { background-color: #f0f4fa !important; border-color: var(--line) !important; }
     /* border-b border-slate-800 inside column header */
     [data-theme="light"] #menu-columns-view .border-b { border-color: var(--line) !important; }
-
-    /* ---- Linkypot tab ---- */
-    /* Settings & Tools, Copy URL, Refresh icon buttons (bg-slate-800/80) */
-    [data-theme="light"] #btn-toggle-embed-settings,
-    [data-theme="light"] #btn-copy-linkypot,
-    [data-theme="light"] #btn-refresh-linkypot { background-color: #eef2fa !important; border-color: #c0cfe8 !important; color: var(--text-secondary) !important; }
-    [data-theme="light"] #btn-toggle-embed-settings:hover,
-    [data-theme="light"] #btn-toggle-embed-settings.active { border-color: rgba(95,136,0,.5) !important; color: #3d6600 !important; background-color: rgba(95,136,0,.08) !important; }
-    [data-theme="light"] #btn-copy-linkypot:hover,
-    [data-theme="light"] #btn-refresh-linkypot:hover { border-color: #a0b3d0 !important; color: var(--text-primary) !important; }
-
-    /* Settings & Tools Card in light theme */
-    [data-theme="light"] #linkypot-embed-settings-panel {
-      background-color: #ffffff !important;
-      border-color: #c0cfe8 !important;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
-    }
-    [data-theme="light"] #linkypot-embed-settings-panel .border-b {
-      border-color: var(--line) !important;
-    }
-    [data-theme="light"] #linkypot-embed-settings-panel h3 {
-      color: var(--text-primary) !important;
-    }
-    [data-theme="light"] #btn-save-linkypot-embed {
-      background-color: #5f8800 !important;
-      color: #ffffff !important;
-    }
-    [data-theme="light"] #btn-save-linkypot-embed:hover {
-      background-color: #4d6f00 !important;
-    }
-    [data-theme="light"] #btn-reset-linkypot-embed {
-      background-color: #eef2fa !important;
-      border-color: #c0cfe8 !important;
-      color: var(--text-secondary) !important;
-    }
-    [data-theme="light"] #btn-reset-linkypot-embed:hover {
-      border-color: #a0b3d0 !important;
-      color: var(--text-primary) !important;
-    }
-    /* Inner POS historical sync row inside Settings & Tools */
-    [data-theme="light"] #linkypot-embed-settings-panel .bg-slate-900\/60 {
-      background-color: #f5f7fb !important;
-      border-color: #c0cfe8 !important;
-    }
-    [data-theme="light"] #linkypot-embed-settings-panel .text-slate-200 {
-      color: var(--text-primary) !important;
-    }
-    [data-theme="light"] #btn-sync-linkypot {
-      background-color: rgba(147, 51, 234, 0.10) !important;
-      border-color: rgba(147, 51, 234, 0.30) !important;
-      color: #6b21a8 !important;
-    }
-    [data-theme="light"] #btn-sync-linkypot:hover {
-      background-color: rgba(147, 51, 234, 0.18) !important;
-      color: #581c87 !important;
-    }
-
-    /* LinkyPot iframe container */
-    [data-theme="light"] #page-linkypot .panel.bg-\[\#121722\] {
-      background-color: #ffffff !important;
-      border-color: #c0cfe8 !important;
-    }
-    [data-theme="light"] #page-linkypot .bg-white\/5 {
-      background-color: #f8fafc !important;
-      border-color: #d1dae8 !important;
-    }
-    [data-theme="light"] #linkypot-frame {
-      border-color: #c0cfe8 !important;
-    }
-
-    /* Checkout LinkyPot loyalty badge */
-    [data-theme="light"] #checkout-linkypot-badge {
-      background-color: rgba(147, 51, 234, 0.08) !important;
-      border-color: rgba(147, 51, 234, 0.30) !important;
-    }
 
     /* ---- Overview quick-action buttons ---- */
     [data-theme="light"] #overview-lounge-log-btn { background-color: #eef2fa !important; border-color: #c0cfe8 !important; color: var(--text-secondary) !important; }
@@ -1059,7 +986,6 @@
         <a href="#" data-page="page-tournaments" class="sidebar-link admin-only"><i data-lucide="trophy" width="16" height="16"></i>Tournaments</a>
         <a href="#" data-page="page-menu" class="sidebar-link admin-only"><i data-lucide="utensils" width="16" height="16"></i>Menu &amp; pricing</a>
         <a href="#" data-page="page-content" class="sidebar-link admin-only"><i data-lucide="pencil-line" width="16" height="16"></i>Cafe content</a>
-        <a href="#" data-page="page-linkypot" class="sidebar-link admin-only"><i data-lucide="share-2" width="16" height="16"></i>LinkyPot</a>
         <a href="#" data-page="page-staff" class="sidebar-link admin-only"><i data-lucide="users" width="16" height="16"></i>Staff</a>
       </nav>
       <div class="px-4 py-4 border-t border-slate-700/70">
@@ -3034,94 +2960,6 @@
           <input id="loyalty-search" class="form-control mb-4" type="search" placeholder="Search customer name or phone" aria-label="Search loyalty customers">
           <div id="loyalty-list"></div>
         </section>
-        <section id="page-linkypot" class="page-view">
-          <div class="space-y-3">
-            <!-- Compact Header Bar -->
-            <div class="panel rounded-2xl px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-[#d8ff45]/15 text-[#d8ff45] flex items-center justify-center shrink-0 border border-[#d8ff45]/30">
-                  <i data-lucide="share-2" width="18" height="18"></i>
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h2 class="font-bold text-base sm:text-lg text-white">LinkyPot Smart Profile</h2>
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#d8ff45]/10 text-[#d8ff45] border border-[#d8ff45]/20">
-                      <span class="h-1.5 w-1.5 rounded-full bg-[#d8ff45] animate-pulse"></span>
-                      Live
-                    </span>
-                  </div>
-                  <p class="text-xs text-slate-400 hidden sm:block">External digital card &amp; smart menu hub — loyalty is now in ChillPill Loyalty</p>
-                </div>
-              </div>
-
-              <!-- Quick Actions -->
-              <div class="flex items-center gap-2 flex-wrap">
-                <button id="btn-toggle-embed-settings" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 hover:border-[#d8ff45] hover:text-[#d8ff45] px-3 py-1.5 text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition" title="Configure embed code or sync tools">
-                  <i data-lucide="settings" width="14" height="14"></i>
-                  <span>Settings &amp; Tools</span>
-                </button>
-                <button id="btn-copy-linkypot" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 hover:text-white px-3 py-1.5 text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition" title="Copy public URL">
-                  <i data-lucide="copy" width="14" height="14"></i>
-                  <span class="hidden md:inline">Copy URL</span>
-                </button>
-                <button id="btn-refresh-linkypot" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 hover:text-white px-2.5 py-1.5 text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition" title="Refresh dashboard">
-                  <i data-lucide="rotate-cw" width="14" height="14"></i>
-                </button>
-                <a href="https://chillpill.linkypot.com" target="_blank" rel="noopener noreferrer" class="rounded-xl px-3.5 py-1.5 text-xs font-bold flex items-center gap-1.5 shadow transition hover:brightness-105" style="background:#d8ff45;color:#10141e;">
-                  <i data-lucide="external-link" width="13" height="13"></i>
-                  <span>Open Public Link</span>
-                </a>
-              </div>
-            </div>
-
-            <!-- Collapsible Settings & Tools Panel (Hidden by default, expands when clicking Settings & Tools) -->
-            <div id="linkypot-embed-settings-panel" class="hidden panel rounded-2xl p-4 sm:p-5 border border-slate-700/80 bg-[#121722] space-y-4">
-              <!-- Top bar with Save / Reset -->
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-lg bg-[#d8ff45]/15 text-[#d8ff45] flex items-center justify-center shrink-0 border border-[#d8ff45]/30">
-                    <i data-lucide="sliders" width="16" height="16"></i>
-                  </div>
-                  <div>
-                    <h3 class="font-bold text-sm text-white">Embed Configuration &amp; POS Tools</h3>
-                    <p class="text-[11px] text-slate-400">Configure your LinkyPot embed code or backfill past session sync.</p>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button id="btn-save-linkypot-embed" type="button" class="rounded-xl px-3 py-1.5 text-xs font-bold text-[#10141e] bg-[#d8ff45] hover:brightness-105 transition flex items-center gap-1.5 shadow">
-                    <i data-lucide="check" width="13" height="13"></i>
-                    <span>Save &amp; Update</span>
-                  </button>
-                  <button id="btn-reset-linkypot-embed" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition">
-                    Reset Default
-                  </button>
-                </div>
-              </div>
-
-              <!-- Embed Input -->
-              <div class="space-y-1.5">
-                <label for="linkypot-embed-input" class="block text-xs font-semibold text-slate-300">
-                  LinkyPot &lt;iframe&gt; Embed Code or Direct Embed URL
-                </label>
-                <textarea id="linkypot-embed-input" rows="2" class="form-control font-mono text-xs w-full" placeholder='Paste your &lt;iframe src="https://www.linkypot.com/embed/chillpill?key=..."&gt;&lt;/iframe&gt; code or direct URL'></textarea>
-                <p class="text-[11px] text-slate-500">
-                  💡 Extracts the URL automatically and updates the external dashboard preview.
-                </p>
-              </div>
-
-              <!-- Optional POS Historical Sync Row (Tucked inside tools dropdown) -->
-              <p class="text-xs inv-muted">Hourly stamps and free-hour rewards are managed in ChillPill Loyalty. The external dashboard is retained for digital-card features.</p>
-            </div>
-
-            <!-- Embed Frame Container (Directly visible within viewport) -->
-            <div class="panel rounded-2xl p-1.5 sm:p-2 border border-slate-700/80 bg-[#121722] shadow-2xl">
-              <div class="w-full rounded-xl overflow-hidden bg-white/5 border border-slate-800 flex justify-center">
-                <iframe id="linkypot-frame" src="https://www.linkypot.com/embed/chillpill?key=lp_emb_c55111f8d6ef264d767f1215e51ac632" width="100%" frameborder="0" style="border-radius:12px;border:1px solid #334155;height:calc(100vh - 165px);min-height:680px;" allow="clipboard-write"></iframe>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- ===================== STAFF (admin) ===================== -->
         <section id="page-staff" class="page-view">
           <div class="grid md:grid-cols-2 gap-5">
@@ -5424,28 +5262,27 @@
   </div>
   <!-- ===================== / BULK MENU IMPORT MODAL ===================== -->
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
-  <script src="assets/js/supabaseClient.js"></script>
-  <script src="assets/js/passwordHash.js"></script>
-  <script src="assets/js/food-partner-math.js?v=20261117_01"></script>
-  <script src="assets/js/food-partners.js?v=20261117_01"></script>
-  <script src="assets/js/accounting-math.js?v=20261027_02"></script>
-  <script src="assets/js/accounting-admin.js?v=20261027_01"></script>
-  <script src="assets/js/accounting.js?v=20261117_01"></script>
-  <script src="assets/js/inventory.js?v=20261031_01"></script>
-  <script src="assets/js/loyalty.js?v=20261117_01"></script>
-  <script src="assets/vendor/pdf-lib-1.17.1.min.js"></script>
-  <script src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
-  <script src="assets/js/archive-math.js?v=20261117_01"></script>
-  <script src="assets/js/statements-files.js?v=20261117_01"></script>
-  <script src="assets/js/record-archives.js?v=20261118_01"></script>
-  <script src="assets/js/statements-data.js?v=20261117_01"></script>
-  <script src="assets/js/statements-pdf.js?v=20261027_01"></script>
-  <script src="assets/js/statements.js?v=20261117_01"></script>
-  <script src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
-  <script src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script src="assets/js/dashboard.js?v=20261118_01"></script>
-  <script src="assets/js/tournament.js?v=20260930"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script defer src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
+  <script defer src="assets/js/supabaseClient.js"></script>
+  <script defer src="assets/js/passwordHash.js"></script>
+  <script defer src="assets/js/food-partner-math.js?v=20261117_01"></script>
+  <script defer src="assets/js/food-partners.js?v=20261117_01"></script>
+  <script defer src="assets/js/accounting-math.js?v=20261027_02"></script>
+  <script defer src="assets/js/accounting-admin.js?v=20261027_01"></script>
+  <script defer src="assets/js/accounting.js?v=20261117_01"></script>
+  <script defer src="assets/js/inventory.js?v=20261031_01"></script>
+  <script defer src="assets/js/loyalty.js?v=20261117_01"></script>
+  <script defer src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
+  <script defer src="assets/js/archive-math.js?v=20261117_01"></script>
+  <script defer src="assets/js/statements-files.js?v=20261117_01"></script>
+  <script defer src="assets/js/record-archives.js?v=20261118_01"></script>
+  <script defer src="assets/js/statements-data.js?v=20261117_01"></script>
+  <script defer src="assets/js/statements-pdf.js?v=20261027_01"></script>
+  <script defer src="assets/js/statements.js?v=20261117_01"></script>
+  <script defer src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
+  <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
+  <script defer src="assets/js/dashboard.js?v=20261118_01"></script>
+  <script defer src="assets/js/tournament.js?v=20260930"></script>
 </body>
 </html>

@@ -325,9 +325,11 @@
 
   <!-- ===== STYLESHEETS ===== -->
   <script src="assets/js/theme.js"></script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,700;1,9..144,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <style>
     /* ===== DARK THEME (default) ===== */
@@ -591,17 +593,15 @@
       <div class="flex flex-wrap gap-2 mt-5">
         <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">🎮 PS5 &amp; PS4 Cabins</span>
         <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">🏎️ Racing Simulator</span>
-        <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">⚽ FC27 &amp; GTA 6</span>
         <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">☕ In-Cabin Food &amp; Coffee</span>
         <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">🔒 100% Private</span>
-        <span class="mono text-[11px] font-bold bg-[#d8ff45]/10 border border-[#d8ff45]/30 text-[#d8ff45] rounded-full px-3 py-1">⭐ 11 Reviews · 5 Stars</span>
       </div>
     </div>
     <div class="grid grid-cols-2 gap-3">
-      <img src="assets/images/cabin-corridor.jpg" alt="Private gaming cabin corridor at ChillPill Gaming Cafe Budhanilkantha Kathmandu" class="rounded-2xl aspect-square object-cover w-full" loading="lazy" width="400" height="400">
-      <img src="assets/images/cabin-single.jpg" alt="Cozy PS5 private gaming cabin with big screen at ChillPill Gaming Cafe Kathmandu" class="rounded-2xl aspect-square object-cover w-full mt-6" loading="lazy" width="400" height="400">
-      <img src="assets/images/walking-area.jpg" alt="Walkway between private gaming cabins at ChillPill Gaming Cafe" class="rounded-2xl aspect-square object-cover w-full" loading="lazy" width="400" height="400">
-      <img src="assets/images/reception-counter.jpg" alt="ChillPill Gaming Cafe reception counter Budhanilkantha Kathmandu Nepal" class="rounded-2xl aspect-square object-cover w-full mt-6" loading="lazy" width="400" height="400">
+      <img src="assets/images/cabin-corridor.webp" alt="Private gaming cabin corridor at ChillPill Gaming Cafe Budhanilkantha Kathmandu" class="rounded-2xl aspect-square object-cover w-full" loading="eager" fetchpriority="high" decoding="async" width="400" height="400">
+      <img src="assets/images/cabin-single.webp" alt="Cozy PS5 private gaming cabin with big screen at ChillPill Gaming Cafe Kathmandu" class="rounded-2xl aspect-square object-cover w-full mt-6" loading="lazy" decoding="async" width="400" height="400">
+      <img src="assets/images/walking-area.webp" alt="Walkway between private gaming cabins at ChillPill Gaming Cafe" class="rounded-2xl aspect-square object-cover w-full" loading="lazy" decoding="async" width="400" height="400">
+      <img src="assets/images/reception-counter.webp" alt="ChillPill Gaming Cafe reception counter Budhanilkantha Kathmandu Nepal" class="rounded-2xl aspect-square object-cover w-full mt-6" loading="lazy" decoding="async" width="400" height="400">
     </div>
   </section>
 
@@ -612,9 +612,9 @@
     <p class="text-slate-300 max-w-2xl mb-4">ChillPill Gaming Cafe is Kathmandu's most unique gaming experience — private, enclosed cabins where you can play PS5 or PS4 on big screens, order food and specialty coffee right from your seat, and truly relax without distractions.</p>
     <p class="text-slate-400 max-w-2xl mb-8">Whether you're a solo player wanting focused gaming, a couple looking for a unique date, or a group of friends planning a hangout in Kathmandu — ChillPill's cozy cabins, cool AC, and casual cafe atmosphere make it the go-to gaming cafe near Budhanilkantha, Shivapuri, and North Kathmandu.</p>
     <div class="grid sm:grid-cols-3 gap-4">
-      <img src="assets/images/cafe-lounge.jpg" alt="Cafe lounge and chill seating area at ChillPill Gaming Cafe Kathmandu" class="rounded-2xl h-40 w-full object-cover" loading="lazy" width="400" height="160">
-      <img src="assets/images/decor-wall.jpg" alt="Gaming memorabilia and controller display wall at ChillPill Gaming Cafe" class="rounded-2xl h-40 w-full object-cover" loading="lazy" width="400" height="160">
-      <img src="assets/images/main-entrance.jpg" alt="Main entrance of ChillPill Gaming Cafe Budhanilkantha Kathmandu Nepal" class="rounded-2xl h-40 w-full object-cover" loading="lazy" width="400" height="160">
+      <img src="assets/images/cafe-lounge.webp" alt="Cafe lounge and chill seating area at ChillPill Gaming Cafe Kathmandu" class="rounded-2xl h-40 w-full object-cover" loading="lazy" decoding="async" width="400" height="160">
+      <img src="assets/images/decor-wall.webp" alt="Gaming memorabilia and controller display wall at ChillPill Gaming Cafe" class="rounded-2xl h-40 w-full object-cover" loading="lazy" decoding="async" width="400" height="160">
+      <img src="assets/images/main-entrance.webp" alt="Main entrance of ChillPill Gaming Cafe Budhanilkantha Kathmandu Nepal" class="rounded-2xl h-40 w-full object-cover" loading="lazy" decoding="async" width="400" height="160">
     </div>
   </section>
 
@@ -994,10 +994,10 @@
     </div>
   </div>
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
-  <script src="assets/js/supabaseClient.js"></script>
-  <script src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script src="assets/js/site.js"></script>
+  <script defer src="assets/js/config.js"></script>
+  <script defer src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
+  <script defer src="assets/js/supabaseClient.js"></script>
+  <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
+  <script defer src="assets/js/site.js"></script>
 </body>
 </html>

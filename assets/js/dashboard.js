@@ -8,7 +8,7 @@
   const CFG = window.APP_CONFIG || {};
   const ALERT_MS = (CFG.ALERT_MINUTES_BEFORE_END || 5) * 60 * 1000;
   const OVERTIME_GRACE_MINUTES = CFG.OVERTIME_GRACE_MINUTES != null ? Number(CFG.OVERTIME_GRACE_MINUTES) : 5;
-  const ADMIN_ONLY_PAGES = new Set(["page-revenue", "page-food-partners", "page-expenses", "page-notices", "page-menu", "page-content", "page-linkypot", "page-staff"]);
+  const ADMIN_ONLY_PAGES = new Set(["page-revenue", "page-food-partners", "page-expenses", "page-notices", "page-menu", "page-content", "page-staff"]);
 
   let menuItems = [];
   let records = [];
@@ -4782,57 +4782,6 @@
     checkoutDiscountMode = mode;
     document.querySelectorAll(".discount-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     document.getElementById("checkout-discount-value").value = 0;
-  }
-
-  // ---------- LinkyPot Loyalty POS Integration ----------
-  const DEFAULT_LINKYPOT_SLUG = "chillpill";
-  const DEFAULT_LINKYPOT_KEY = "lp_emb_c55111f8d6ef264d767f1215e51ac632";
-  const DEFAULT_LINKYPOT_HOST = "https://www.linkypot.com";
-  const DEFAULT_LINKYPOT_EMBED_URL = `${DEFAULT_LINKYPOT_HOST}/embed/${DEFAULT_LINKYPOT_SLUG}?key=${DEFAULT_LINKYPOT_KEY}`;
-  const DEFAULT_LINKYPOT_EMBED_CODE = `<iframe src="${DEFAULT_LINKYPOT_EMBED_URL}" width="100%" height="750px" frameborder="0" style="border-radius:16px;border:1px solid #e5e7eb;min-height:650px;" allow="clipboard-write"></iframe>`;
-
-  let currentLinkyPotSlug = DEFAULT_LINKYPOT_SLUG;
-  let currentLinkyPotKey = DEFAULT_LINKYPOT_KEY;
-  let currentLinkyPotHost = DEFAULT_LINKYPOT_HOST;
-
-  function normalizeLinkyPotUrl(urlStr) {
-    if (!urlStr) return "";
-    let clean = urlStr.trim();
-    // Normalize apex linkypot.com to canonical www.linkypot.com to prevent 308 redirect iframe blockage
-    clean = clean.replace(/https?:\/\/linkypot\.com/gi, "https://www.linkypot.com");
-    // Replace old revoked embed key if present
-    clean = clean.replace(/lp_emb_513d91d0fa22c2d09b49b4e8d967d94c/g, DEFAULT_LINKYPOT_KEY);
-    return clean;
-  }
-
-  function extractEmbedUrl(raw) {
-    if (!raw) return "";
-    const str = raw.trim();
-    const match = str.match(/src=["']([^"']+)["']/i);
-    const extracted = match ? match[1].trim() : str;
-    return normalizeLinkyPotUrl(extracted);
-  }
-
-  function parseSlugAndKey(url) {
-    let slug = DEFAULT_LINKYPOT_SLUG;
-    let key = DEFAULT_LINKYPOT_KEY;
-    let host = DEFAULT_LINKYPOT_HOST;
-    try {
-      const normalized = normalizeLinkyPotUrl(url);
-      const u = new URL(normalized, DEFAULT_LINKYPOT_HOST);
-      host = `${u.protocol}//${u.host}`;
-      if (host.toLowerCase() === "https://linkypot.com") {
-        host = "https://www.linkypot.com";
-      }
-      const parts = u.pathname.split("/").filter(Boolean);
-      const idx = parts.indexOf("embed");
-      if (idx !== -1 && parts[idx + 1]) {
-        slug = parts[idx + 1];
-      }
-      const k = u.searchParams.get("key");
-      if (k) key = k;
-    } catch (e) {}
-    return { slug, key, host };
   }
 
   function openCheckoutModal(record) {
@@ -10023,9 +9972,6 @@
     document.getElementById("rate").value = data.default_rate;
     calculateAmount();
     fillContentForm(data);
-    if (data.linkypot_embed_code && typeof window._applyLinkyPotEmbed === "function") {
-      window._applyLinkyPotEmbed(data.linkypot_embed_code, true);
-    }
   }
 
   async function fetchStaff() {
@@ -11332,130 +11278,6 @@ Here is the menu image:`;
     });
 
     initWaitingEditModal();
-
-    // --- LinkyPot Actions ---
-    function initLinkyPotEmbedSettings() {
-      const input = document.getElementById("linkypot-embed-input");
-      const iframe = document.getElementById("linkypot-frame");
-      const saveBtn = document.getElementById("btn-save-linkypot-embed");
-      const resetBtn = document.getElementById("btn-reset-linkypot-embed");
-      const toggleBtn = document.getElementById("btn-toggle-embed-settings");
-      const panel = document.getElementById("linkypot-embed-settings-panel");
-
-      function applyEmbed(codeOrUrl, isInitial = false) {
-        let raw = normalizeLinkyPotUrl((codeOrUrl || "").trim());
-        const url = extractEmbedUrl(raw) || DEFAULT_LINKYPOT_EMBED_URL;
-        const parsed = parseSlugAndKey(url);
-        currentLinkyPotSlug = parsed.slug;
-        currentLinkyPotKey = parsed.key;
-        currentLinkyPotHost = parsed.host;
-
-        if (iframe) {
-          iframe.src = url;
-        }
-        if (input) {
-          input.value = raw || DEFAULT_LINKYPOT_EMBED_CODE;
-        }
-        if (!isInitial) {
-          showToast("LinkyPot embed updated & loaded.");
-        }
-      }
-
-      // Check saved embed in localStorage or DB settings
-      let saved = "";
-      try {
-        saved = localStorage.getItem("cp_linkypot_embed_code") || "";
-      } catch (e) {}
-      if (!saved && cafeSettings && cafeSettings.linkypot_embed_code) {
-        saved = cafeSettings.linkypot_embed_code;
-      }
-      if (saved && saved.includes("lp_emb_513d91d0fa22c2d09b49b4e8d967d94c")) {
-        saved = saved.replace(/lp_emb_513d91d0fa22c2d09b49b4e8d967d94c/g, DEFAULT_LINKYPOT_KEY);
-        try { localStorage.setItem("cp_linkypot_embed_code", saved); } catch (e) {}
-      }
-
-      window._applyLinkyPotEmbed = applyEmbed;
-
-      if (saved) {
-        applyEmbed(saved, true);
-      } else {
-        if (input) input.value = DEFAULT_LINKYPOT_EMBED_CODE;
-        if (iframe) iframe.src = DEFAULT_LINKYPOT_EMBED_URL;
-      }
-
-      if (toggleBtn && panel) {
-        toggleBtn.addEventListener("click", () => {
-          const isHidden = panel.classList.toggle("hidden");
-          toggleBtn.classList.toggle("active", !isHidden);
-          if (!isHidden && input) {
-            input.focus();
-          }
-        });
-      }
-
-      if (saveBtn && input) {
-        saveBtn.addEventListener("click", async () => {
-          let val = normalizeLinkyPotUrl(input.value.trim());
-          if (!val) {
-            showToast("Please enter an embed code or URL.");
-            return;
-          }
-          applyEmbed(val);
-          try {
-            localStorage.setItem("cp_linkypot_embed_code", val);
-          } catch (e) {}
-          if (sdkReady && window.sb) {
-            try {
-              await window.sb.from("settings").update({ linkypot_embed_code: val }).eq("id", 1);
-            } catch (e) {}
-          }
-        });
-      }
-
-      if (resetBtn) {
-        resetBtn.addEventListener("click", async () => {
-          if (!confirm("Reset LinkyPot embed code to default?")) return;
-          applyEmbed(DEFAULT_LINKYPOT_EMBED_CODE);
-          try {
-            localStorage.removeItem("cp_linkypot_embed_code");
-          } catch (e) {}
-          if (sdkReady && window.sb) {
-            try {
-              await window.sb.from("settings").update({ linkypot_embed_code: null }).eq("id", 1);
-            } catch (e) {}
-          }
-          showToast("Reset to default LinkyPot embed.");
-        });
-      }
-    }
-
-    initLinkyPotEmbedSettings();
-
-    const copyLinkyBtn = document.getElementById("btn-copy-linkypot");
-    if (copyLinkyBtn) {
-      copyLinkyBtn.addEventListener("click", () => {
-        const url = `https://${currentLinkyPotSlug}.linkypot.com`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(() => showToast("LinkyPot URL copied to clipboard!"))
-            .catch(() => showToast("Public URL: " + url));
-        } else {
-          showToast("Public URL: " + url);
-        }
-      });
-    }
-
-    const refreshLinkyBtn = document.getElementById("btn-refresh-linkypot");
-    if (refreshLinkyBtn) {
-      refreshLinkyBtn.addEventListener("click", () => {
-        const iframe = document.getElementById("linkypot-frame");
-        if (iframe) {
-          const src = iframe.src;
-          iframe.src = "";
-          setTimeout(() => { iframe.src = src; }, 50);
-          showToast("LinkyPot embed refreshed.");
-        }
-      });
-    }
 
     // initial state
     sessionStatusActiveOption = document.getElementById("session-status-active-option");
