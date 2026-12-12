@@ -966,6 +966,7 @@
         <a href="#" data-page="page-bookings" class="sidebar-link"><i data-lucide="calendar-clock" width="16" height="16"></i>Bookings</a>
         <a href="#" data-page="page-waiting" class="sidebar-link"><i data-lucide="clock" width="16" height="16"></i>Waiting list</a>
         <a href="#" data-page="page-new-session" class="sidebar-link"><i data-lucide="plus-circle" width="16" height="16"></i>New session</a>
+        <a href="#" data-page="page-new-session" data-action="food-only-sale" class="sidebar-link"><i data-lucide="utensils" width="16" height="16"></i>Food-only sale</a>
         <a href="#" data-page="page-billing" class="sidebar-link"><i data-lucide="credit-card" width="16" height="16"></i>Billing</a>
         <a href="#" data-page="page-stations" class="sidebar-link"><i data-lucide="tv" width="16" height="16"></i>Stations</a>
         <a href="#" data-page="page-records" class="sidebar-link"><i data-lucide="archive" width="16" height="16"></i>Records</a>
@@ -1223,7 +1224,7 @@
 
         <!-- ===================== NEW SESSION ===================== -->
         <section id="page-new-session" class="page-view">
-          <section id="ns-floor-section" class="floor-panel cafe-floor-ui" aria-labelledby="ns-floor-title"><div class="floor-heading"><h3 id="ns-floor-title">Choose your cabins</h3><p class="floor-caption">Click to select or remove a cabin.</p></div><div class="floor-layout"><div><div id="new-session-floor-map" aria-label="Select cabins for this session"></div><div id="new-session-floor-map-extras" class="floor-extras" hidden></div></div><div class="floor-side"><p id="ns-map-selected" class="floor-selection-note">Select one or more cabins.</p><p class="floor-caption">The first cabin is the primary station. Every additional cabin has its own start, end and rate below. Availability uses the dates and times entered in this form.</p><button id="ns-food-only-open" type="button" class="inv-button mt-3">Food-only sale</button><div class="floor-legend"><span><i></i>Free</span><span><i class="legend-occupied"></i>Occupied / paused</span><span><i class="legend-booked"></i>Booked for selected time</span><span><i class="legend-selected"></i>Selected</span></div></div></div></section>
+          <section id="ns-floor-section" class="floor-panel cafe-floor-ui" aria-labelledby="ns-floor-title"><div class="floor-heading"><h3 id="ns-floor-title">Choose your cabins</h3><p class="floor-caption">Click to select or remove a cabin.</p></div><div class="floor-layout"><div><div id="new-session-floor-map" aria-label="Select cabins for this session"></div><div id="new-session-floor-map-extras" class="floor-extras" hidden></div></div><div class="floor-side"><p id="ns-map-selected" class="floor-selection-note">Select one or more cabins.</p><p class="floor-caption">The first cabin is the primary station. Every additional cabin has its own start, end and rate below. Availability uses the dates and times entered in this form.</p><div class="floor-legend"><span><i></i>Free</span><span><i class="legend-occupied"></i>Occupied / paused</span><span><i class="legend-booked"></i>Booked for selected time</span><span><i class="legend-selected"></i>Selected</span></div></div></div></section>
 
           <div id="new-session-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ns-modal-title">
             <div class="panel rounded-2xl p-4 sm:p-5 w-full max-w-4xl max-h-[92vh] overflow-y-auto">
@@ -1249,10 +1250,7 @@
               </div>
               <p id="station-conflict-warning" class="hidden text-xs text-amber-300 mt-3"></p>
 
-              <label class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 mt-3 cursor-pointer">
-                <span><span class="text-sm font-bold">🍟 Food Only Sale</span><span class="block text-xs text-slate-400 mt-1">Food and drinks without gaming. No station or game-time charge; name and phone are optional.</span></span>
-                <input type="checkbox" id="ns-is-food-only" class="h-5 w-5 accent-amber-500" aria-label="Food Only Sale">
-              </label>
+              <input type="checkbox" id="ns-is-food-only" class="hidden" aria-hidden="true" tabindex="-1">
               <!-- Internal Sale Toggle Card -->
               <div class="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 mt-3 mb-2">
                 <div class="flex items-center justify-between gap-3">

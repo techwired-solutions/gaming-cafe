@@ -404,6 +404,20 @@
     document.querySelectorAll(".sidebar-link").forEach((link) =>
       link.addEventListener("click", (event) => {
         event.preventDefault();
+        if (link.dataset.action === "food-only-sale") {
+          switchPage("page-new-session");
+          const toggle = document.getElementById("ns-is-food-only");
+          if (toggle && !toggle.checked) { toggle.checked = true; updateNsFoodOnlyState(); }
+          openNewSessionModal();
+          newSessionReturnFocus = link;
+          document.querySelectorAll(".sidebar-link").forEach(item => item.classList.toggle("active", item === link));
+          document.getElementById("page-title").textContent = "Food-only sale";
+          return;
+        }
+        if (link.dataset.page === "page-new-session") {
+          const toggle = document.getElementById("ns-is-food-only");
+          if (toggle?.checked) { toggle.checked = false; updateNsFoodOnlyState(); }
+        }
         switchPage(link.dataset.page);
       })
     );
@@ -7584,10 +7598,12 @@
     if (!modal.classList.contains("show")) {
       const mapButtons = [...document.querySelectorAll("#new-session-floor-map button[data-station],#new-session-floor-map-extras button[data-station]")];
       newSessionReturnFocus = mapButtons.find(button => button.dataset.station === stationName)
-        || document.getElementById("ns-food-only-open");
+        || document.querySelector('.sidebar-link[data-action="food-only-sale"]');
     }
     const summary = document.getElementById("ns-modal-station-summary");
     const foodOnly = document.getElementById("ns-is-food-only")?.checked;
+    const title = document.getElementById("ns-modal-title");
+    if (title) title.textContent = foodOnly ? "Record food-only sale" : "Add lounge activity";
     if (summary) summary.textContent = foodOnly ? "Food-only sale" : (selectedCabins().join(", ") || stationName || "Choose a cabin on the map");
     modal.classList.add("show");
     requestAnimationFrame(() => document.getElementById("customer-name")?.focus());
@@ -7599,7 +7615,7 @@
     const sessionPage = document.getElementById("page-new-session");
     const focusTarget = sessionPage?.classList.contains("active") && newSessionReturnFocus?.isConnected
       ? newSessionReturnFocus
-      : document.querySelector("#new-session-floor-map button[data-station]:not([disabled])") || document.getElementById("ns-food-only-open");
+      : document.querySelector("#new-session-floor-map button[data-station]:not([disabled])") || document.querySelector('.sidebar-link[data-action="food-only-sale"]');
     focusTarget?.focus();
     newSessionReturnFocus = null;
   }
@@ -10707,12 +10723,6 @@ Here is the menu image:`;
       const first = focusable[0], last = focusable.at(-1);
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    });
-    document.getElementById("ns-food-only-open")?.addEventListener("click", event => {
-      const toggle = document.getElementById("ns-is-food-only");
-      if (toggle && !toggle.checked) { toggle.checked = true; updateNsFoodOnlyState(); }
-      openNewSessionModal();
-      newSessionReturnFocus = event.currentTarget;
     });
     document.getElementById("ns-add-extra-station")?.addEventListener("click",()=>{closeNewSessionModal();document.getElementById("ns-floor-section").scrollIntoView({behavior:"smooth",block:"center"});document.querySelector("#new-session-floor-map button")?.focus();showToast("Click another cabin on the map to add it.");});
     document.getElementById("edit-add-extra-station")?.addEventListener("click", () => {
