@@ -2160,12 +2160,22 @@
         custInput.value = "Internal Sale";
       }
     }
+    const nsLoyaltyCard = document.getElementById("ns-loyalty-card");
+    if (nsLoyaltyCard) {
+      nsLoyaltyCard.hidden = isInternal || !!document.getElementById("ns-is-food-only")?.checked;
+      if (nsLoyaltyCard.hidden) window.CafeLoyalty?.resetNewSession?.();
+    }
     syncBrosInternalDiscountRows("food-order-list");
     calculateAmount();
   }
 
   function updateNsFoodOnlyState() {
     const foodOnly = !!document.getElementById("ns-is-food-only")?.checked;
+    const nsLoyaltyCard = document.getElementById("ns-loyalty-card");
+    if (nsLoyaltyCard) {
+      nsLoyaltyCard.hidden = foodOnly || !!document.getElementById("ns-is-internal-sale")?.checked;
+      if (nsLoyaltyCard.hidden) window.CafeLoyalty?.resetNewSession?.();
+    }
     const section = document.getElementById("ns-stations-section");
     section.classList.toggle("hidden", foodOnly);
     section.querySelectorAll("input, select, button").forEach(input => { input.disabled = foodOnly; });
@@ -2200,7 +2210,24 @@
     const ctrlCount = foodOnly||noStation ? 0 : Math.max(0, Number(document.getElementById("ns-extra-controllers")?.value) || 0);
     const ctrlCost = ctrlCount * CTRL_RATE;
     const total = Math.round(timeCost + ctrlCost + foodTotal + extraCost);
-    document.getElementById("estimate-total").textContent = inr(total);
+    const nsLoyaltyMark = (!foodOnly && !noStation && !document.getElementById("ns-is-internal-sale")?.checked) ? window.CafeLoyalty?.newSessionMark?.() : null;
+    const loyaltyPreview = nsLoyaltyMark ? (window.CafeLoyalty?.estimateCredit?.(duration, rate) || 0) : 0;
+    const estTotal = Math.max(foodTotal + ctrlCost, total - loyaltyPreview);
+    document.getElementById("estimate-total").textContent = inr(loyaltyPreview > 0 ? estTotal : total);
+    const nsLoyaltyEstEl = document.getElementById("ns-loyalty-estimate-note");
+    if (nsLoyaltyEstEl) {
+      if (nsLoyaltyMark && loyaltyPreview > 0) {
+        const srcText = nsLoyaltyMark.source === "physical_card" ? "physical card" : "digital reward";
+        nsLoyaltyEstEl.textContent = `🎁 Includes −${inr(loyaltyPreview)} ${srcText} (applied at checkout)`;
+        nsLoyaltyEstEl.hidden = false;
+      } else if (nsLoyaltyMark) {
+        nsLoyaltyEstEl.textContent = `🎁 Reward marked — choose station time to preview credit`;
+        nsLoyaltyEstEl.hidden = false;
+      } else {
+        nsLoyaltyEstEl.textContent = "";
+        nsLoyaltyEstEl.hidden = true;
+      }
+    }
     // Update primary station subtotal display (time + controllers)
     const primarySub = document.getElementById("ns-primary-subtotal");
     if (primarySub) primarySub.textContent = inr(timeCost + ctrlCost);
@@ -3816,6 +3843,24 @@
       paymentEl.classList.remove("hidden");
     } else paymentEl.classList.add("hidden");
 
+    const loyaltyEl = card.querySelector(".record-loyalty");
+    if (loyaltyEl) {
+      const loyaltyDisc = Number(record.loyalty_discount || 0);
+      const loyaltyMark = window.CafeLoyalty?.parseTag?.(record.notes);
+      if (loyaltyDisc > 0) {
+        loyaltyEl.textContent = `🎁 Reward −${inr(loyaltyDisc)}`;
+        loyaltyEl.className = "record-loyalty rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        loyaltyEl.classList.remove("hidden");
+      } else if (loyaltyMark && (record.status === "Active" || record.status === "Booked")) {
+        const srcText = loyaltyMark.source === "physical_card" ? "Physical Card" : "Digital";
+        loyaltyEl.textContent = `🎁 Reward Marked (${srcText})`;
+        loyaltyEl.className = "record-loyalty rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35";
+        loyaltyEl.classList.remove("hidden");
+      } else {
+        loyaltyEl.classList.add("hidden");
+      }
+    }
+
     const countdown = card.querySelector(".record-countdown");
     const actions = card.querySelector(".record-actions");
     const extendGroup = card.querySelector(".extend-time-group");
@@ -4716,7 +4761,8 @@
     const subtotal = isCompleted ? (Number(record.amount) || 0) : Math.round(timeCost + extraCost + foodTotal + overtime.amount);
 
     const rawValue = document.getElementById("checkout-discount-value").value;
-    const rewardCredit = window.CafeLoyalty?.credit(record) || 0;
+    const rawRewardCredit = window.CafeLoyalty?.credit(record) || 0;
+    const rewardCredit = Math.min(rawRewardCredit, Math.max(0, timeCost + extraCost));
     const discount = rewardCredit > 0 ? { mode: "amount", value: 0, amount: rewardCredit } : computeDiscount(record, checkoutDiscountMode, rawValue);
     if (String(discount.value) !== String(rawValue)) document.getElementById("checkout-discount-value").value = discount.value;
     document.getElementById("checkout-discount-cap").textContent = discountCapLabel(checkoutDiscountMode, timeCost + extraCost, primaryMins);
@@ -4730,8 +4776,10 @@
       lines.push(`Overtime: Waived by staff (रु 0)`);
     }
     if (discount.amount > 0) {
+      const rewardSel = window.CafeLoyalty?.selected?.();
+      const rewardDesc = rewardSel?.source === "physical_card" ? "ChillPill loyalty: physical card free hour" : "ChillPill loyalty: one station free hour";
       const discountLabel =
-        discount.mode === "percent" ? `${discount.value}% off play time` : discount.mode === "minutes" ? `${discount.value} min waived` : rewardCredit > 0 ? `ChillPill loyalty: one station free hour` : `Discount on play time`;
+        discount.mode === "percent" ? `${discount.value}% off play time` : discount.mode === "minutes" ? `${discount.value} min waived` : rewardCredit > 0 ? rewardDesc : `Discount on play time`;
       lines.push(`${discountLabel}: −${inr(discount.amount)}`);
     }
     document.getElementById("checkout-breakdown").innerHTML = lines.map((l) => `<span class="block">${l}</span>`).join("");
@@ -5257,6 +5305,11 @@
       let error = null, savedCheckout = null;
       if (usingReward) {
         if (isWaived) { if (btn) btn.disabled = false; showToast("Remove the loyalty reward before waiving this session."); return; }
+        const selReward = window.CafeLoyalty.selected();
+        if (window.CafeLoyalty.stripTag) {
+          updatePayload.notes = [window.CafeLoyalty.stripTag(finalNotes), window.CafeLoyalty.formatRedeemedTag({ source: selReward.source, discount: discount.amount, note: selReward.note })].filter(Boolean).join(" ");
+          finalNotes = updatePayload.notes;
+        }
         try { savedCheckout = await window.CafeLoyalty.checkout(record, updatePayload); }
         catch (failure) { error = failure; }
       } else {
@@ -5713,6 +5766,12 @@
     if (brosWrap) brosWrap.classList.toggle("hidden", !isInternal);
     if (stationReq) stationReq.classList.toggle("hidden", isInternal || isFoodOnly);
     if (startTimeReq) startTimeReq.classList.toggle("hidden", isInternal || isFoodOnly);
+    const editLoyaltyCard = document.getElementById("edit-loyalty-card");
+    if (editLoyaltyCard && editTarget) {
+      const alreadyRedeemed = Number(editTarget.loyalty_discount || 0) > 0;
+      const eligible = editTarget.status === "Active" || editTarget.status === "Booked";
+      editLoyaltyCard.hidden = alreadyRedeemed ? false : (isInternal || isFoodOnly || !eligible);
+    }
 
     if (isInternal) {
       if (!custInput.value) {
@@ -5980,6 +6039,7 @@
       }
 
       renderStationChips("edit-station-chips-container", "edit-station");
+      window.CafeLoyalty?.openEdit?.(record);
       recalcEditModal();
 
       updateEditSplitFields();
@@ -6244,6 +6304,18 @@
       const rawNotes = document.getElementById("edit-notes").value.trim();
       // Strip any old payment tags before re-writing
       let finalNotes = rawNotes.replace(/\[Payment:\s*(?:Split|Partial|Unpaid|Waived)[^\]]*\]/gi, "").trim();
+      if (Number(editTarget?.loyalty_discount || 0) <= 0 && window.CafeLoyalty?.stripTag) {
+        finalNotes = window.CafeLoyalty.stripTag(finalNotes);
+        const editLoyaltyMark = (!isInternal && !isFoodOnly && !isWaived && (editTarget.status === "Active" || editTarget.status === "Booked")) ? window.CafeLoyalty.editMark?.() : null;
+        if (editLoyaltyMark) {
+          if (!window.CafeLoyalty.normalizePhone?.(customerPhone)) {
+            msgEl.textContent = "Enter a valid customer phone number (7+ digits) to mark a loyalty reward.";
+            msgEl.className = "text-sm min-h-5 mt-2 text-red-300";
+            return;
+          }
+          finalNotes = [finalNotes, window.CafeLoyalty.formatTag(editLoyaltyMark)].filter(Boolean).join(" ");
+        }
+      }
       if (isInternal && !finalNotes.includes("[Internal Sale]")) {
         finalNotes = finalNotes ? `[Internal Sale] ${finalNotes}` : "[Internal Sale]";
       }
@@ -7605,6 +7677,7 @@
     const title = document.getElementById("ns-modal-title");
     if (title) title.textContent = foodOnly ? "Record food-only sale" : "Add lounge activity";
     if (summary) summary.textContent = foodOnly ? "Food-only sale" : (selectedCabins().join(", ") || stationName || "Choose a cabin on the map");
+    window.CafeLoyalty?.syncNewSession?.();
     modal.classList.add("show");
     requestAnimationFrame(() => document.getElementById("customer-name")?.focus());
   }
@@ -9719,7 +9792,7 @@
     initCabinMaps();
     initCabinSound();
     window.CafeStatements.init({ db: () => window.sb, staff: () => currentStaff, breakdown: getRecordPaymentBreakdown, cafeName: () => cafeSettings?.cafe_name || "ChillPill Gaming Cafe", toast: showToast });
-    window.CafeLoyalty.init({ db: () => window.sb, staff: () => currentStaff, clearDiscount: () => setCheckoutDiscountMode("amount"), rerender: () => { const r = records.find(r => r.id === document.getElementById("checkout-modal").dataset.recordId); if (r) renderCheckoutBreakdown(r); } });
+    window.CafeLoyalty.init({ db: () => window.sb, staff: () => currentStaff, clearDiscount: () => setCheckoutDiscountMode("amount"), recalcNewSession: calculateAmount, rerender: () => { const r = records.find(r => r.id === document.getElementById("checkout-modal").dataset.recordId); if (r) renderCheckoutBreakdown(r); } });
     document.getElementById("overview-loyalty-btn")?.addEventListener("click", () => switchPage("page-loyalty"));
     initCheckoutModal();
     initPauseModal();
@@ -10516,6 +10589,16 @@ Here is the menu image:`;
       if (isInternal && isBrosDisc && !sessionNotes.includes("Bro's Burger 20% Staff Discount")) {
         sessionNotes = [sessionNotes, "[Bro's Burger 20% Staff Discount]"].filter(Boolean).join(" ");
       }
+      const nsLoyaltyMark = (!foodOnly && !isInternal) ? window.CafeLoyalty?.newSessionMark?.() : null;
+      if (nsLoyaltyMark) {
+        if (!window.CafeLoyalty?.normalizePhone?.(phone)) {
+          button.disabled = false;
+          button.classList.remove("opacity-60");
+          return showMessage("Enter a valid customer phone number (7+ digits) to record the loyalty reward.", true);
+        }
+        if (window.CafeLoyalty.stripTag) sessionNotes = window.CafeLoyalty.stripTag(sessionNotes);
+        sessionNotes = [sessionNotes, window.CafeLoyalty.formatTag(nsLoyaltyMark)].filter(Boolean).join(" ");
+      }
 
       const { error } = await window.sb.from("sessions").insert({
         type: status === "Booked" ? "Booked" : "Walk-in",
@@ -10551,6 +10634,7 @@ Here is the menu image:`;
         document.getElementById("station-name").value="";
         const nsInternalToggle = document.getElementById("ns-is-internal-sale");
         if (nsInternalToggle) nsInternalToggle.checked = false;
+        window.CafeLoyalty?.resetNewSession?.();
         updateNsInternalSaleState();
         delete document.getElementById("session-status").dataset.previousStatus;
         updateNsFoodOnlyState();

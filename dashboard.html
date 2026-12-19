@@ -244,7 +244,8 @@
     [data-theme="light"] .text-sky-300    { color: #0e6b9a !important; }
     [data-theme="light"] .text-sky-400    { color: #0a5a84 !important; }
     [data-theme="light"] .text-orange-300 { color: #a84f00 !important; }
-    [data-theme="light"] .text-green-300  { color: #226600 !important; }
+    [data-theme="light"] .text-green-300,
+    [data-theme="light"] .text-emerald-300 { color: #047857 !important; }
     [data-theme="light"] .text-purple-300, [data-theme="light"] .text-violet-300 { color: #5b3098 !important; }
     [data-theme="light"] .text-pink-300   { color: #8f1a5a !important; }
     [data-theme="light"] .text-red-300    { color: #b02335 !important; }
@@ -324,7 +325,9 @@
     [data-theme="light"] #ns-internal-chips,
     [data-theme="light"] #ns-bros-discount-wrap,
     [data-theme="light"] #edit-internal-chips,
-    [data-theme="light"] #edit-bros-discount-wrap {
+    [data-theme="light"] #edit-bros-discount-wrap,
+    [data-theme="light"] #ns-loyalty-options,
+    [data-theme="light"] #edit-loyalty-options {
       border-color: #d5e0f0 !important;
     }
     /* Quick-add source chips in food rows */
@@ -1308,6 +1311,37 @@
                 </div>
               </div>
 
+              <!-- ChillPill Loyalty Reward Markdown (New Session) -->
+              <div id="ns-loyalty-card" class="inventory-page inv-surface rounded-xl p-3.5 mt-2 mb-2">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-xs font-bold">🎁 ChillPill Loyalty Reward</span>
+                      <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">10 stamps = 1 free hr</span>
+                    </div>
+                    <p id="ns-loyalty-status" class="inv-muted text-[11px] mt-0.5" role="status">Enter customer phone to check digital stamps, or mark a physical stamp card reward.</p>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0" title="Mark 1 free-hour loyalty reward for this session">
+                    <input type="checkbox" id="ns-loyalty-apply" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d8ff45]"></div>
+                  </label>
+                </div>
+                <div id="ns-loyalty-options" class="grid sm:grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
+                  <div>
+                    <label class="block text-[11px] inv-muted mb-1" for="ns-loyalty-source">Reward source</label>
+                    <select id="ns-loyalty-source" class="form-control text-xs py-1.5">
+                      <option value="digital">Digital reward (10 stamps)</option>
+                      <option value="physical_card">Physical stamp card</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] inv-muted mb-1" for="ns-loyalty-note">Card ref / note (optional)</label>
+                    <input id="ns-loyalty-note" type="text" class="form-control text-xs py-1.5" placeholder="e.g. Card #12 collected" hidden>
+                  </div>
+                  <p class="sm:col-span-2 text-[11px] inv-muted">Up to 1 free hour on the primary cabin; food stays payable. Applied and recorded in ChillPill Loyalty at checkout.</p>
+                </div>
+              </div>
+
               <!-- ===== STATIONS SECTION (primary + additional, unified) ===== -->
               <div class="border-t border-slate-700/80 mt-6 pt-5" id="ns-stations-section">
                 <div class="flex items-center justify-between mb-3">
@@ -1434,7 +1468,7 @@
                 <div class="mt-4"><label class="block text-sm font-medium mb-2" for="notes">Staff notes</label><textarea id="notes" class="form-control min-h-[82px]" rows="3"></textarea></div>
               </div>
               <div class="mt-6 rounded-xl bg-[#0f1520] border border-slate-700 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div><p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Estimated bill</p><p id="estimate-total" class="mono text-2xl text-[#d8ff45] font-bold mt-1">रु 100</p></div>
+                <div><p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Estimated bill</p><p id="estimate-total" class="mono text-2xl text-[#d8ff45] font-bold mt-1">रु 100</p><p id="ns-loyalty-estimate-note" class="text-[11px] font-semibold text-emerald-300 mt-0.5" hidden></p></div>
                 <button id="save-button" class="rounded-xl px-5 py-3 font-bold hover:brightness-110" type="submit" style="background:#d8ff45;color:#10141e;"><i data-lucide="save" width="18" height="18" class="inline mr-2"></i>Save session</button>
               </div>
               <p id="form-message" class="mt-3 text-sm min-h-5" aria-live="polite"></p>
@@ -2636,7 +2670,7 @@
         <section id="page-loyalty" class="page-view inventory-page">
           <div class="flex items-center justify-between gap-3 mb-4"><div><h2 class="text-2xl font-bold">ChillPill Loyalty</h2><p class="inv-muted text-sm">Play an hour, earn a stamp. Collect 10 stamps for one free hour.</p></div><button id="loyalty-refresh" class="inv-button" type="button">Refresh</button></div>
           <p class="inv-surface rounded-xl p-4 text-sm mb-4">Stamps are rounded down separately for each completed visit: 59 minutes = 0, 60 minutes = 1, 120 minutes = 2. Short visits never combine across days. Overlapping stations count once and pauses do not earn stamps. Use a customer's phone consistently. Redeem an available reward during checkout.</p>
-          <div class="grid sm:grid-cols-3 gap-3 mb-4"><div class="inv-surface rounded-xl p-4">Customers<strong id="loyalty-customers" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Lifetime stamps<strong id="loyalty-stamps" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Free hours available<strong id="loyalty-ready" class="block text-2xl">0</strong></div></div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4"><div class="inv-surface rounded-xl p-4">Customers<strong id="loyalty-customers" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Lifetime stamps<strong id="loyalty-stamps" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Free hours available<strong id="loyalty-ready" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Rewards redeemed<strong id="loyalty-redeemed" class="block text-2xl">0</strong></div></div>
           <p id="loyalty-status" class="inv-muted text-sm mb-3" role="status"></p>
           <p class="inv-muted text-xs mb-3">Historical visits use recorded station times; old missing pause history is estimated conservatively. Correcting, cancelling or deleting a visit updates its stamps. A corrected stamp deficit must be recovered before further rewards.</p>
           <input id="loyalty-search" class="form-control mb-4" type="search" placeholder="Search customer name or phone" aria-label="Search loyalty customers">
@@ -2680,8 +2714,13 @@
       <div id="checkout-loyalty" class="inventory-page inv-surface rounded-xl p-3 mt-3" hidden>
         <strong class="text-sm">ChillPill Hourly Loyalty</strong>
         <p id="checkout-loyalty-text" class="inv-muted text-xs mt-1" role="status"></p>
+        <select id="checkout-loyalty-source" class="form-control text-sm mt-2" aria-label="Loyalty reward source" hidden>
+          <option value="digital">Digital reward (10 stamps)</option>
+          <option value="physical_card">Physical stamp card</option>
+        </select>
         <select id="checkout-loyalty-choice" class="form-control text-sm mt-2" aria-label="Station for free-hour reward" hidden></select>
-        <p class="inv-muted text-xs mt-2">10 stamps = up to 1 free hour on one station. Food stays payable. A shorter visit uses one full reward; unused minutes do not carry forward. Rewards earned by this visit are available after completion.</p>
+        <input id="checkout-loyalty-note" type="text" class="form-control text-xs mt-2 py-1.5" placeholder="Card ref / note (optional, e.g. Card #12)" aria-label="Physical stamp card note" hidden>
+        <p class="inv-muted text-xs mt-2">10 stamps = up to 1 free hour on one station. Food stays payable. Physical stamp cards are recorded in ChillPill Loyalty without deducting future digital stamps. Rewards earned by this visit are available after completion.</p>
         <button id="checkout-loyalty-apply" type="button" class="inv-button inv-primary mt-2" hidden>Use 1 free-hour reward</button>
       </div>
 
@@ -3071,6 +3110,37 @@
             <input type="checkbox" id="edit-is-food-only" class="sr-only peer">
             <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
           </label>
+        </div>
+      </div>
+
+      <!-- ChillPill Loyalty Reward Markdown (Active / Booked Session) -->
+      <div id="edit-loyalty-card" class="inventory-page inv-surface rounded-xl p-3.5 mb-4" hidden>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold">🎁 ChillPill Loyalty Reward</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">1 free hr</span>
+            </div>
+            <p id="edit-loyalty-status" class="inv-muted text-[11px] mt-0.5" role="status"></p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0" title="Mark 1 free-hour loyalty reward for checkout">
+            <input type="checkbox" id="edit-loyalty-apply" class="sr-only peer">
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d8ff45]"></div>
+          </label>
+        </div>
+        <div id="edit-loyalty-options" class="grid sm:grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
+          <div>
+            <label class="block text-[11px] inv-muted mb-1" for="edit-loyalty-source">Reward source</label>
+            <select id="edit-loyalty-source" class="form-control text-xs py-1.5">
+              <option value="digital">Digital reward (10 stamps)</option>
+              <option value="physical_card">Physical stamp card</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] inv-muted mb-1" for="edit-loyalty-note">Card ref / note (optional)</label>
+            <input id="edit-loyalty-note" type="text" class="form-control text-xs py-1.5" placeholder="e.g. Card #12 collected" hidden>
+          </div>
+          <p class="sm:col-span-2 text-[11px] inv-muted">Will be auto-applied at Checkout and recorded in ChillPill Loyalty.</p>
         </div>
       </div>
 
@@ -4125,6 +4195,7 @@
         <span class="record-game hidden text-slate-300"></span>
         <span class="record-staff hidden text-slate-400"></span>
         <span class="record-payment hidden rounded-full px-2 py-0.5 text-[10px] font-bold"></span>
+        <span class="record-loyalty hidden rounded-full px-2 py-0.5 text-[10px] font-bold"></span>
         <span class="record-created text-[11px] text-slate-500 ml-auto"></span>
       </div>
 
@@ -4822,7 +4893,7 @@
   <script defer src="assets/js/accounting-admin.js?v=20261027_01"></script>
   <script defer src="assets/js/accounting.js?v=20261117_01"></script>
   <script defer src="assets/js/inventory.js?v=20261031_01"></script>
-  <script defer src="assets/js/loyalty.js?v=20261117_01"></script>
+  <script defer src="assets/js/loyalty.js?v=20261219_01"></script>
   <script defer src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
   <script defer src="assets/js/archive-math.js?v=20261117_01"></script>
   <script defer src="assets/js/statements-files.js?v=20261117_01"></script>
@@ -4832,7 +4903,7 @@
   <script defer src="assets/js/statements.js?v=20261117_01"></script>
   <script defer src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
   <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script defer src="assets/js/dashboard.js?v=20261118_01"></script>
+  <script defer src="assets/js/dashboard.js?v=20261219_01"></script>
   <script defer src="assets/js/tournament.js?v=20260930"></script>
 </body>
 </html>
