@@ -237,6 +237,7 @@
     [data-theme="light"] .text-\[\#d8ff45\] { color: #3d6600 !important; }
     [data-theme="light"] .text-\[\#ff6875\] { color: #b02335 !important; }
     [data-theme="light"] .text-amber-300  { color: #92580a !important; }
+    [data-theme="light"] .text-amber-400  { color: #92400e !important; }
     [data-theme="light"] .text-sky-300    { color: #0e6b9a !important; }
     [data-theme="light"] .text-sky-400    { color: #0a5a84 !important; }
     [data-theme="light"] .text-orange-300 { color: #a84f00 !important; }
@@ -291,7 +292,8 @@
     [data-theme="light"] .border-purple-500\/40 { border-color: rgba(91,48,152,.4) !important; }
     /* Extra station row bg */
     [data-theme="light"] .extra-station-row { background-color: #f4f7fc !important; border-color: var(--line) !important; }
-    /* Edit/MR/Expense preset chips — light mode */
+    /* New Session/Edit/MR/Expense preset chips — light mode */
+    [data-theme="light"] .ns-preset-chip,
     [data-theme="light"] .edit-preset-chip,
     [data-theme="light"] .mr-preset-chip,
     [data-theme="light"] .expense-chip {
@@ -299,6 +301,7 @@
       border-color: #c0cfe8 !important;
       color: var(--text-secondary) !important;
     }
+    [data-theme="light"] .ns-preset-chip:hover,
     [data-theme="light"] .edit-preset-chip:hover,
     [data-theme="light"] .mr-preset-chip:hover,
     [data-theme="light"] .expense-chip:hover {
@@ -314,7 +317,11 @@
     [data-theme="light"] #missing-record-modal .border-slate-700\/80 {
       border-color: #c8d6ec !important;
     }
-    [data-theme="light"] #missing-record-modal .border-slate-700\/60 {
+    [data-theme="light"] #missing-record-modal .border-slate-700\/60,
+    [data-theme="light"] #ns-internal-chips,
+    [data-theme="light"] #ns-bros-discount-wrap,
+    [data-theme="light"] #edit-internal-chips,
+    [data-theme="light"] #edit-bros-discount-wrap {
       border-color: #d5e0f0 !important;
     }
     /* Quick-add source chips in food rows */
@@ -819,9 +826,15 @@
       border-color: rgba(176,35,53,.25) !important;
     }
     [data-theme="light"] #checkout-modal .bg-slate-900,
-    [data-theme="light"] #customer-collect-modal .bg-slate-900\/60 {
+    [data-theme="light"] #checkout-split-fields,
+    [data-theme="light"] #edit-split-fields,
+    [data-theme="light"] #mr-split-fields,
+    [data-theme="light"] #cust-collect-split-fields,
+    [data-theme="light"] #customer-collect-modal .bg-slate-900\/60,
+    [data-theme="light"] .modal-overlay .bg-slate-900\/90 {
       background-color: #f0f4fa !important;
       border-color: #c8d6ec !important;
+      color: #10141e !important;
     }
     [data-theme="light"] .checkout-status-btn:not(.active),
     [data-theme="light"] .cust-collect-status-btn:not(.active),
