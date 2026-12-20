@@ -97,6 +97,7 @@
     if (Number($('inv-cost').value) === 0 && m.cost_price && Number(m.cost_price) > 0) {
       $('inv-cost').value = m.cost_price;
     }
+    updateProfitPreview();
     hideMenuSuggestions();
     if (!$('inv-opening-wrap').hidden) {
       $('inv-opening').focus();
@@ -153,8 +154,27 @@
     $('inv-items').innerHTML = visible.map(item => {
       const badge = !item.active ? 'Archived' : Number(item.quantity) === 0 ? 'Unavailable' : Number(item.quantity) <= Number(item.reorder_level) ? 'Low stock' : 'In stock';
       const badgeClass = !item.active ? '' : Number(item.quantity) === 0 ? ' inv-badge-out' : Number(item.quantity) <= Number(item.reorder_level) ? ' inv-badge-low' : '';
-      const menu = env.menu().find(menuItem => menuItem.id === item.menu_item_id);
-      return `<tr><td><strong>${esc(item.name)}</strong><p class="inv-muted text-xs mt-1">${esc(item.category)}${item.sku ? ' · ' + esc(item.sku) : ''}</p>${item.supplier ? `<p class="inv-muted text-xs">${esc(item.supplier)}</p>` : ''}${menu ? `<p class="inv-muted text-xs">Auto stock: ${esc(menu.name)} · ${number(item.units_per_sale)} ${esc(item.unit)} / sale</p>` : ''}</td><td class="mono font-bold whitespace-nowrap">${number(item.quantity)} <span class="text-xs inv-muted">${esc(item.unit)}</span>${item.category === 'Gaming equipment' ? `<p class="text-xs inv-muted font-normal">${number(item.issued_quantity)} issued</p>` : ''}</td><td class="mono">${number(item.reorder_level)}</td><td class="mono whitespace-nowrap">${money(item.unit_cost)}</td><td><span class="inv-badge${badgeClass}">${badge}</span></td><td><div class="flex flex-wrap gap-1">${item.active ? `<button type="button" class="inv-button" data-inv-action="stock" data-id="${esc(item.id)}">${item.category === 'Gaming equipment' ? 'Issue / Return' : 'Update stock'}</button>` : ''}${isAdmin() ? `<button type="button" class="inv-button" data-inv-action="edit" data-id="${esc(item.id)}">Edit</button>` : ''}<button type="button" class="inv-button" data-inv-action="history" data-id="${esc(item.id)}">History</button></div></td></tr>`;
+      const allMenu = env.menu() || [];
+      const exactMenu = item.menu_item_id ? allMenu.find(menuItem => menuItem.id === item.menu_item_id) : null;
+      const nameMenu = !exactMenu && item.category !== 'Gaming equipment'
+        ? allMenu.find(menuItem => menuItem.name && menuItem.name.trim().toLowerCase() === String(item.name || '').trim().toLowerCase())
+        : null;
+      const menu = exactMenu || nameMenu;
+      const unitCost = Number(item.unit_cost) || 0;
+      const saleUnits = Math.max(0.001, Number(item.units_per_sale) || 1);
+      const sellPrice = menu ? Number(menu.price) || 0 : null;
+      const costPerSale = unitCost * saleUnits;
+      const unitProfit = sellPrice != null ? Math.round((sellPrice - costPerSale) * 100) / 100 : null;
+      const linkNote = exactMenu
+        ? `<p class="inv-muted text-xs">Auto stock: ${esc(exactMenu.name)} · ${number(saleUnits)} ${esc(item.unit)} / sale</p>`
+        : nameMenu
+          ? `<p class="text-xs text-amber-300">Auto-matched by name: ${esc(nameMenu.name)} <button type="button" class="underline font-semibold cursor-pointer" data-inv-action="edit" data-id="${esc(item.id)}">Save link</button></p>`
+          : (item.category !== 'Gaming equipment' && item.active)
+            ? `<p class="text-xs text-amber-300">Not linked to a menu item — sales won't deduct stock</p>`
+            : '';
+      const priceCell = `<div class="mono whitespace-nowrap">${money(unitCost)}</div>`
+        + (sellPrice != null ? `<p class="text-[11px] inv-muted whitespace-nowrap">Sell: ${money(sellPrice)}</p><p class="text-[11px] font-semibold whitespace-nowrap ${unitProfit < 0 ? 'inv-error' : 'text-emerald-300'}">Profit: ${money(unitProfit)}</p>` : '');
+      return `<tr><td><strong>${esc(item.name)}</strong><p class="inv-muted text-xs mt-1">${esc(item.category)}${item.sku ? ' · ' + esc(item.sku) : ''}</p>${item.supplier ? `<p class="inv-muted text-xs">${esc(item.supplier)}</p>` : ''}${linkNote}</td><td class="mono font-bold whitespace-nowrap">${number(item.quantity)} <span class="text-xs inv-muted">${esc(item.unit)}</span>${item.category === 'Gaming equipment' ? `<p class="text-xs inv-muted font-normal">${number(item.issued_quantity)} issued</p>` : ''}</td><td class="mono">${number(item.reorder_level)}</td><td>${priceCell}</td><td><span class="inv-badge${badgeClass}">${badge}</span></td><td><div class="flex flex-wrap gap-1">${item.active ? `<button type="button" class="inv-button" data-inv-action="stock" data-id="${esc(item.id)}">${item.category === 'Gaming equipment' ? 'Issue / Return' : 'Update stock'}</button>` : ''}${isAdmin() ? `<button type="button" class="inv-button" data-inv-action="edit" data-id="${esc(item.id)}">Edit</button>` : ''}<button type="button" class="inv-button" data-inv-action="history" data-id="${esc(item.id)}">History</button></div></td></tr>`;
     }).join('');
     $('inv-export').disabled = !ready || !items.length;
     $('inv-add').disabled = !ready;
@@ -194,7 +214,7 @@
         all.push(...(data || []));
         if (!data || data.length < 1000) break;
       }
-      items = all; ready = true; $('inv-setup').hidden = true; status(''); render(); await loadHistory();
+      items = all; ready = true; $('inv-setup').hidden = true; status(''); render(); window.FoodPartners?.refresh?.(); await loadHistory();
     } catch (error) {
       const missing = ['42P01', 'PGRST205', 'PGRST202'].includes(error.code);
       if (missing) { ready = false; $('inv-setup').hidden = false; status('Inventory database setup is required.'); }
@@ -219,6 +239,31 @@
     $(id).classList.add('show');
     $(id).querySelector('input:not([type="hidden"]),select,button')?.focus();
   }
+  function updateProfitPreview() {
+    const el = $('inv-profit-preview');
+    if (!el) return;
+    const menuId = $('inv-menu')?.value || '';
+    const menu = menuId ? (env?.menu() || []).find(m => m.id === menuId) : null;
+    if (!menu) { el.hidden = true; el.textContent = ''; return; }
+    const cost = Math.max(0, Number($('inv-cost')?.value) || 0);
+    const units = Math.max(0.001, Number($('inv-units-per-sale')?.value) || 1);
+    const sell = Math.max(0, Number(menu.price) || 0);
+    const costPerSale = Math.round(cost * units * 100) / 100;
+    const profit = Math.round((sell - costPerSale) * 100) / 100;
+    el.hidden = false;
+    el.textContent = `Menu sell price: ${money(sell)} − Cost per sale: ${money(costPerSale)} = ChillPill profit: ${money(profit)} / sale`;
+    el.className = `text-xs font-semibold mt-2 ${profit < 0 ? 'inv-error' : 'text-emerald-300'}`;
+  }
+  function autoMatchMenuField() {
+    if ($('inv-category')?.value === 'Gaming equipment' || $('inv-menu')?.value) { updateProfitPreview(); return; }
+    const name = ($('inv-name')?.value || '').trim().toLowerCase();
+    if (!name) { updateProfitPreview(); return; }
+    const allMenu = env?.menu() || [];
+    const hit = allMenu.find(m => m.name && m.name.trim().toLowerCase() === name && (!m.supplier || m.supplier === 'chillpill'))
+      || allMenu.find(m => m.name && m.name.trim().toLowerCase() === name);
+    if (hit && $('inv-menu')) $('inv-menu').value = hit.id;
+    updateProfitPreview();
+  }
   function openItem(item, trigger) {
     if (!ready || !isAdmin()) return;
     isEditingItem = !!item;
@@ -229,6 +274,8 @@
     for (const [field, key, fallback] of [['name','name',''],['sku','sku',''],['category','category','Drinks'],['unit','unit','pcs'],['reorder','reorder_level',5],['cost','unit_cost',0],['supplier','supplier',''],['units-per-sale','units_per_sale',1]]) $('inv-' + field).value = item?.[key] ?? fallback;
     $('inv-menu').innerHTML = '<option value="">No link — manage stock manually</option>' + env.menu().map(menuItem => `<option value="${esc(menuItem.id)}">${esc(menuItem.name)} (${esc(menuItem.supplier || 'chillpill')})</option>`).join('');
     $('inv-menu').value = item?.menu_item_id || '';
+    if (!item?.menu_item_id && item && item.category !== 'Gaming equipment') autoMatchMenuField();
+    updateProfitPreview();
     $('inv-opening-wrap').hidden = !!item; $('inv-opening').disabled = !!item;
     $('inv-active-wrap').hidden = !item; $('inv-active').checked = item?.active ?? true;
     showModal('inv-item-modal', trigger);
@@ -264,6 +311,12 @@
         menu_item_id: $('inv-menu').value || null, units_per_sale: Number($('inv-units-per-sale').value), active: $('inv-active').checked };
       if (!item.name || !item.unit) throw new Error('Name and unit are required.');
       if (item.category === 'Gaming equipment' && item.menu_item_id) throw new Error('Use Issue / Return for gaming equipment instead of linking it to a menu sale.');
+      if (item.category !== 'Gaming equipment' && !item.menu_item_id) {
+        const allMenu = env.menu() || [];
+        const match = allMenu.find(m => m.name && m.name.trim().toLowerCase() === item.name.toLowerCase() && (!m.supplier || m.supplier === 'chillpill'))
+          || allMenu.find(m => m.name && m.name.trim().toLowerCase() === item.name.toLowerCase());
+        if (match) item.menu_item_id = match.id;
+      }
       const { error } = await env.db().rpc('inventory_save_item', { p_staff_id: env.staff().id, p_item: item });
       if (error) throw error;
       $('inv-item-modal').classList.remove('show'); await load(); env.toast('Inventory item saved.');
@@ -318,7 +371,11 @@
       else if (button.dataset.invAction === 'stock') openMovement(item, button);
       else { $('inv-history-filter').value = item.id; historyLimit = 50; try { await loadHistory(); $('inv-history-filter').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (error) { status(error.message, true); } }
     });
-    $('inv-name').addEventListener('input', () => renderMenuSuggestions($('inv-name').value));
+    $('inv-name').addEventListener('input', () => { renderMenuSuggestions($('inv-name').value); autoMatchMenuField(); });
+    ['inv-menu', 'inv-cost', 'inv-units-per-sale', 'inv-category'].forEach(id => {
+      $(id)?.addEventListener('input', updateProfitPreview);
+      $(id)?.addEventListener('change', updateProfitPreview);
+    });
     $('inv-name').addEventListener('focus', () => {
       if (!isEditingItem || $('inv-name-suggestions').classList.contains('hidden')) {
         renderMenuSuggestions($('inv-name').value);
@@ -372,5 +429,5 @@
       catch (error) { status('Could not copy setup SQL. Use the download link instead.', true); }
     });
   }
-  window.ChillPillInventory = { init, load, summary, filterItems, getMenuMatches, refreshMenu: () => { if (env && ready) render(); } };
+  window.ChillPillInventory = { init, load, summary, filterItems, getMenuMatches, items: () => items, refreshMenu: () => { if (env && ready) render(); } };
 })();

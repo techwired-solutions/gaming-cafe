@@ -48,4 +48,6 @@ for (const kpi of ['active', 'low', 'out', 'valued']) assert.ok(html.includes(`d
 for (const match of source.matchAll(/\$\('(inv-[a-z-]+)'\)/g)) assert.ok(html.includes(`id="${match[1]}"`), `Missing UI element ${match[1]}`);
 for (const id of [...html.matchAll(/id="(inv-[^"]+)"/g)].map(match => match[1])) assert.equal(html.split(`id="${id}"`).length - 1, 1, `Duplicate element ${id}`);
 assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261026_inventory.sql', 'utf8').trim()));
-console.log('Passed: stock KPIs, clickable KPI filters, equipment/food categories, low/out/valued/archive/search filters, dashboard wiring, and migration parity.');
+assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261220_inventory_auto_link_and_match.sql', 'utf8').trim()));
+assert.ok(html.includes('id="inv-profit-preview"'));
+console.log('Passed: stock KPIs, clickable KPI filters, equipment/food categories, low/out/valued/archive/search filters, auto-link migration parity, and profit preview wiring.');

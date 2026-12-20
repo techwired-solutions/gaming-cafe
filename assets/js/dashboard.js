@@ -8480,6 +8480,8 @@
     let totalOnline = 0;
 
     let totalChillpillFood = 0;
+    let totalChillpillCost = 0;
+    let totalChillpillProfit = 0;
     let totalBrosGross = 0;
     let totalBrosMargin = 0;
     let totalBrosPayable = 0;
@@ -8510,6 +8512,8 @@
       }
 
       totalChillpillFood += rev.chillpillFood;
+      totalChillpillCost += rev.chillpillCost || 0;
+      totalChillpillProfit += rev.chillpillProfit != null ? rev.chillpillProfit : rev.chillpillFood;
       totalBrosGross += rev.brosGross;
       totalBrosMargin += rev.brosCommission;
       totalBrosPayable += rev.brosPayable;
@@ -8587,15 +8591,17 @@
         if (badgeEl) badgeEl.textContent = "🍽️ Bardali Net Profit";
         if (descEl) descEl.textContent = "Customer collections minus actual Bardali bills";
       } else if (revSelectedFoodSource === "chillpill") {
-        if (totalEl) totalEl.textContent = inr(totalChillpillFood);
+        if (totalEl) totalEl.textContent = inr(totalChillpillProfit);
         if (grossEl) grossEl.textContent = inr(totalChillpillFood);
         if (badgeEl) badgeEl.textContent = "🏠 ChillPill Food Net Profit";
-        if (descEl) descEl.textContent = "Direct cafe food collections before stock and operating costs";
+        if (descEl) descEl.textContent = totalChillpillCost > 0
+          ? `Customer collections (${inr(totalChillpillFood)}) minus inventory cost (${inr(totalChillpillCost)})`
+          : "Customer collections minus inventory unit cost (set cost in Inventory)";
       } else {
         if (totalEl) totalEl.textContent = inr(totalFoodNet);
         if (grossEl) grossEl.textContent = inr(totalFoodGross);
         if (badgeEl) badgeEl.textContent = "🍟 Food Net Cafe Profit";
-        if (descEl) descEl.textContent = "ChillPill food collections + actual partner margins";
+        if (descEl) descEl.textContent = "ChillPill profit (price − unit cost) + actual partner margins";
       }
     } else if (revSelectedDept === "tournament") {
       if (totalEl) totalEl.textContent = inr(totalTrnNet);
@@ -9857,6 +9863,7 @@
     applyRoleVisibility();
     initSidebar();
     window.FoodPartners.init({ db: () => window.sb, staff: () => currentStaff, records: () => records, menu: () => menuItems,
+      inventory: () => window.ChillPillInventory?.items?.() || [],
       expenses: () => expenses, breakdown: getRecordPaymentBreakdown, toast: showToast, changed: renderRevenue,
       reloadExpenses: fetchExpenses, reloadRecords: fetchSessions });
     document.getElementById("rev-open-food-partners")?.addEventListener("click", event => { event.preventDefault(); switchPage("page-food-partners"); });
@@ -9960,6 +9967,7 @@
         if (supInput) supInput.value = "chillpill";
         showToast("Menu item added.");
         fetchMenu();
+        window.ChillPillInventory?.load?.();
       }
     });
 

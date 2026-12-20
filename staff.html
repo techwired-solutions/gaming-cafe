@@ -1756,7 +1756,7 @@
                   <p id="rev-kpi-food-net" class="mono text-lg font-bold text-[#d8ff45]">रु 0</p>
                 </div>
               </div>
-              <p class="text-[11px] text-slate-500 mt-1.5">Own food collections + actual partner margins</p>
+              <p class="text-[11px] text-slate-500 mt-1.5">Own food profit (price − cost) + actual partner margins</p>
             </article>
 
             <!-- Station Gameplay Time Revenue -->
@@ -2054,7 +2054,7 @@
  <div class="inv-surface p-4 mb-4"><h3 class="font-bold mb-2">Food source collections, bills &amp; retained earnings</h3><div style="height:250px"><canvas id="ac-source-chart" role="img" aria-label="Food source collections supplier bills and retained earnings"></canvas></div></div>
  <form id="fp-bill-form" class="inv-surface p-4 mb-4" hidden><h3 class="font-bold mb-3" id="fp-bill-title">Record supplier bill</h3><div class="grid sm:grid-cols-3 gap-3"><label class="text-xs">Partner<select id="fp-bill-source" class="form-control mt-1" required></select></label><label class="text-xs">Order day<input id="fp-bill-date" type="date" class="form-control mt-1" required></label><label class="text-xs">Actual bill after discount (रु)<input id="fp-bill-amount" type="number" min="0" step="0.01" class="form-control mt-1" required></label><label class="text-xs">Bill reference<input id="fp-bill-reference" class="form-control mt-1" maxlength="120"></label><label class="text-xs sm:col-span-2">Notes<input id="fp-bill-notes" class="form-control mt-1" maxlength="500"></label></div><p class="text-xs inv-muted mt-2">Example: 2 milk teas collected at रु 40 each, supplier bill रु 50 → cafe retained रु 30. A रु 0 bill is allowed when the partner waives it.</p><p id="fp-bill-message" class="inv-error text-sm mt-2" role="status"></p><div class="flex gap-2 mt-3"><button class="inv-button inv-primary" id="fp-bill-save" type="submit">Save bill</button><button class="inv-button" type="button" data-fp-close="fp-bill-form">Cancel</button></div></form>
  <form id="fp-pay-form" class="inv-surface p-4 mb-4" hidden><h3 class="font-bold" id="fp-pay-title">Record partner payment</h3><p id="fp-pay-due" class="text-sm inv-muted mt-1 mb-3"></p><div class="grid sm:grid-cols-3 gap-3"><label class="text-xs sm:col-span-3">Payment record<select id="fp-pay-existing" class="form-control mt-1"><option value="">New payment — record cafe expense</option></select></label><label class="text-xs">Amount paid (रु)<input id="fp-pay-amount" type="number" min="0.01" step="0.01" class="form-control mt-1" required></label><label class="text-xs">Payment date<input id="fp-pay-date" type="date" class="form-control mt-1" required></label><label class="text-xs">Paying account<select id="fp-pay-method" class="form-control mt-1"><option value="Cash">Cash on hand / counter</option><option value="Online / QR">Bank / QR account</option></select></label><label class="text-xs sm:col-span-3">Reference / notes<input id="fp-pay-reference" class="form-control mt-1" maxlength="500"></label></div><p class="text-xs inv-muted mt-2">New payments also appear once in Expenses as Partner Payout. You can link a historical payout instead of recording it twice.</p><p id="fp-pay-message" class="inv-error text-sm mt-2" role="status"></p><div class="flex gap-2 mt-3"><button id="fp-pay-save" class="inv-button inv-primary" type="submit">Record payment</button><button class="inv-button" type="button" data-fp-close="fp-pay-form">Cancel</button></div></form>
- <div class="inv-surface p-4 mb-4"><h3 class="font-bold mb-2">Food items ordered</h3><p class="inv-muted text-xs mb-2">Compare the menu rate with the rate charged to the customer. Includes unpaid orders. *Older orders without a saved menu rate use the current menu as a labelled reference; items with no menu rate use the customer-charged rate.</p><div class="overflow-x-auto"><table class="inv-table w-full text-xs"><thead><tr><th>Day / source</th><th>Customer</th><th>Food item</th><th>Quantity</th><th>Menu rate / unit</th><th>Customer rate / unit</th><th>Rate change / unit</th><th>Menu value</th><th>Charged total</th><th>Collected allocation</th></tr></thead><tbody id="fp-orders"></tbody><tfoot><tr class="font-bold"><th colspan="7" scope="row">Totals (filtered)</th><td><span id="fp-menu-value-total"></span><p id="fp-menu-value-note" class="inv-muted font-normal mt-1" hidden></p></td><td id="fp-charged-total"></td><td></td></tr></tfoot></table></div></div>
+ <div class="inv-surface p-4 mb-4"><h3 class="font-bold mb-2">Food items ordered</h3><p class="inv-muted text-xs mb-2">Compare the menu rate, customer rate, and ChillPill inventory cost per unit. ChillPill profit = collected amount − inventory cost. *Older orders without a saved menu rate use the current menu as a labelled reference.</p><div class="overflow-x-auto"><table class="inv-table w-full text-xs"><thead><tr><th>Day / source</th><th>Customer</th><th>Food item</th><th>Quantity</th><th>Menu rate / unit</th><th>Customer rate / unit</th><th>Rate change / unit</th><th>Menu value</th><th>Charged total</th><th>Collected allocation</th><th>Cost / unit</th><th>Cafe profit</th></tr></thead><tbody id="fp-orders"></tbody><tfoot><tr class="font-bold"><th colspan="7" scope="row">Totals (filtered)</th><td><span id="fp-menu-value-total"></span><p id="fp-menu-value-note" class="inv-muted font-normal mt-1" hidden></p></td><td id="fp-charged-total"></td><td></td><td id="fp-cost-total"></td><td id="fp-profit-total"></td></tr></tfoot></table></div></div>
  <div class="inv-surface p-4 mb-4"><h3 class="font-bold mb-2">Partner payment history</h3><div class="overflow-x-auto"><table class="inv-table w-full text-xs"><thead><tr><th>Bill day / source</th><th>Paid on</th><th>Amount</th><th>Method / reference</th><th>Recorded by</th><th>Status</th></tr></thead><tbody id="fp-payments"></tbody></table></div></div>
  <div class="inv-surface p-4 mb-4"><h3 class="font-bold mb-2">Historical payouts not linked to a daily bill</h3><p class="text-xs inv-muted mb-2">These existing records remain in Expenses. Use “Record payment” on the appropriate bill and select the old payout to link it without creating another expense.</p><div id="fp-legacy" class="text-sm"></div></div>
  <div class="panel rounded-2xl p-5 md:col-span-2">
@@ -2511,7 +2511,7 @@
       <label class="text-xs inv-muted">Category<select id="inv-category-filter" class="form-control mt-1"><option value="">All categories</option></select></label>
       <label class="text-xs inv-muted">Stock status<select id="inv-stock-filter" class="form-control mt-1"><option value="active">Active items</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="valued">Valued in stock</option><option value="archived">Archived items</option><option value="all">All items</option></select></label>
     </div>
-    <div class="overflow-x-auto"><table class="w-full text-sm inv-table"><thead><tr><th>Item</th><th>Available / on hand</th><th>Reorder at</th><th>Unit cost</th><th>Status</th><th>Actions</th></tr></thead><tbody id="inv-items"></tbody></table></div>
+    <div class="overflow-x-auto"><table class="w-full text-sm inv-table"><thead><tr><th>Item</th><th>Available / on hand</th><th>Reorder at</th><th>Cost / Sell / Profit</th><th>Status</th><th>Actions</th></tr></thead><tbody id="inv-items"></tbody></table></div>
     <p id="inv-empty" class="text-sm inv-muted py-6 text-center" hidden>No inventory items yet. Add opening stock to get started.</p>
   </div>
   <div class="inv-surface p-4">
@@ -2936,7 +2936,8 @@
       <label class="text-xs">Link to food / drink menu item<select id="inv-menu" class="form-control mt-1"><option value="">No link — manage stock manually</option></select></label>
       <label class="text-xs">Stock units per menu sale<input id="inv-units-per-sale" type="number" min="0.001" step="0.001" value="1" class="form-control mt-1" required></label>
     </div>
-    <p class="text-xs inv-muted mt-3">Linked menu orders automatically deduct stock when saved. Reducing or deleting an order returns its tracked stock. Equipment should use manual Issue / Return movements.</p>
+    <p id="inv-profit-preview" class="text-xs font-semibold mt-2" hidden></p>
+    <p class="text-xs inv-muted mt-3">Linked menu orders automatically deduct stock when saved (ChillPill items with matching names auto-link automatically). Profit = Menu sell price − (Cost per unit × Stock units per sale). Equipment should use manual Issue / Return movements.</p>
     <label id="inv-active-wrap" class="flex items-center gap-2 text-sm mt-3" hidden><input id="inv-active" type="checkbox" checked> Active item (uncheck to archive)</label>
     <p id="inv-item-message" role="status" class="text-sm mt-3 inv-error"></p>
     <div class="flex justify-end gap-2 mt-4"><button type="button" data-inv-close="inv-item-modal" class="inv-button">Cancel</button><button type="submit" id="inv-item-save" class="inv-button inv-primary">Save item</button></div>
@@ -4955,12 +4956,12 @@
   <script defer src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
   <script defer src="assets/js/supabaseClient.js"></script>
   <script defer src="assets/js/passwordHash.js"></script>
-  <script defer src="assets/js/food-partner-math.js?v=20261117_01"></script>
-  <script defer src="assets/js/food-partners.js?v=20261220_01"></script>
+  <script defer src="assets/js/food-partner-math.js?v=20261220_02"></script>
+  <script defer src="assets/js/food-partners.js?v=20261220_02"></script>
   <script defer src="assets/js/accounting-math.js?v=20261027_02"></script>
   <script defer src="assets/js/accounting-admin.js?v=20261220_01"></script>
   <script defer src="assets/js/accounting.js?v=20261220_01"></script>
-  <script defer src="assets/js/inventory.js?v=20261220_01"></script>
+  <script defer src="assets/js/inventory.js?v=20261220_02"></script>
   <script defer src="assets/js/loyalty.js?v=20261220_01"></script>
   <script defer src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
   <script defer src="assets/js/archive-math.js?v=20261117_01"></script>
@@ -4971,7 +4972,7 @@
   <script defer src="assets/js/statements.js?v=20261117_01"></script>
   <script defer src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
   <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script defer src="assets/js/dashboard.js?v=20261220_01"></script>
+  <script defer src="assets/js/dashboard.js?v=20261220_02"></script>
   <script defer src="assets/js/tournament.js?v=20260930"></script>
 </body>
 </html>

@@ -16,7 +16,23 @@
     for (let i=0, remaining=total-shares.reduce((a,b)=>a+b,0); i<remaining; i++) shares[ranked[i % ranked.length].i]++;
     return shares;
   }
-  function calculate(records, bills, payments, menu, breakdown, archived=[]) {
+  function matchInventory(item, inventory) {
+    if (!item || !Array.isArray(inventory) || !inventory.length || item.id === '_extra_ctrl') return null;
+    const byId = inventory.find(inv => inv && inv.active !== false && inv.menu_item_id && String(inv.menu_item_id) === String(item.id));
+    if (byId) return byId;
+    const normName = String(item.name || '').trim().toLowerCase();
+    if (!normName) return null;
+    const src = String(item.source || item.supplier || 'chillpill').trim().toLowerCase();
+    return inventory.find(inv => {
+      if (!inv || inv.active === false || inv.category === 'Gaming equipment') return false;
+      if (String(inv.name || '').trim().toLowerCase() !== normName) return false;
+      const invSup = String(inv.supplier || '').toLowerCase();
+      if (src === 'bros_burger') return invSup.includes('bro');
+      if (src === 'bardali') return invSup.includes('bardali');
+      return !invSup.includes('bro') && !invSup.includes('bardali');
+    }) || null;
+  }
+  function calculate(records, bills, payments, menu, breakdown, archived=[], inventory=[]) {
     const groups = new Map(), byRecord = new Map();
     const group = (date, source) => {
       const key = date+'|'+source;
@@ -37,9 +53,13 @@
         const customerRate=Math.max(0,Number(item.price)||0);
         const currentRate=match?.price != null && match.price !== '' && Number.isFinite(Number(match.price)) ? Math.max(0,Number(match.price)) : null;
         const menuRate=savedRate ?? currentRate ?? customerRate;
-        lines.push({ menuRate, customerRate, menuRateSource:savedRate != null ? 'saved' : currentRate != null ? 'current' : 'customer', rateChange:menuRate == null ? null : customerRate-menuRate, menuValue:menuRate == null ? null : Math.round(menuRate*qty*100)/100, source:item.supplier || item.source || match?.supplier || 'chillpill', name:item.name || 'Food item', qty, amount });
+        const source=item.supplier || item.source || match?.supplier || 'chillpill';
+        const invMatch=source==='chillpill' ? matchInventory({ ...item, source }, inventory) : null;
+        const unitCost=invMatch ? Math.max(0, Number(invMatch.unit_cost) || 0) * Math.max(0, Number(invMatch.units_per_sale) || 1) : null;
+        const lineCost=unitCost != null ? cents(unitCost * qty) : 0;
+        lines.push({ menuRate, customerRate, menuRateSource:savedRate != null ? 'saved' : currentRate != null ? 'current' : 'customer', rateChange:menuRate == null ? null : customerRate-menuRate, menuValue:menuRate == null ? null : Math.round(menuRate*qty*100)/100, source, name:item.name || 'Food item', qty, amount, unitCost, cost:lineCost });
       }
-      if (!lines.length && Number(record.food_total)>0) lines.push({ source:'chillpill',name:'Food order (unitemized)',qty:1,amount:cents(record.food_total),menuRate:Number(record.food_total),customerRate:Number(record.food_total),menuRateSource:'customer',rateChange:0,menuValue:cents(record.food_total)/100 });
+      if (!lines.length && Number(record.food_total)>0) lines.push({ source:'chillpill',name:'Food order (unitemized)',qty:1,amount:cents(record.food_total),menuRate:Number(record.food_total),customerRate:Number(record.food_total),menuRateSource:'customer',rateChange:0,menuValue:cents(record.food_total)/100,unitCost:null,cost:0 });
       const billed=Math.max(0,cents(record.amount));
       const bd=breakdown(record);
       const collected=bd.isWaived ? 0 : Math.max(0,Math.min(billed,record.paid ? billed : cents(bd.paidAmount)));
@@ -48,14 +68,15 @@
       const weights=sourceKeys.map(source=>lines.filter(line=>line.source===source).reduce((sum,line)=>sum+line.amount,0));
       const amounts=allocate(foodBudget,weights);
       const result={ record,date,grossAmount:collected/100,foodTotal:foodBudget/100,timeRevenue:(collected-foodBudget)/100,
-        chillpillFood:0,brosGross:0,brosCommission:0,brosPayable:0,bardaliGross:0,bardaliCommission:0,bardaliPayable:0,
+        chillpillFood:0,chillpillCost:0,chillpillProfit:0,brosGross:0,brosCommission:0,brosPayable:0,bardaliGross:0,bardaliCommission:0,bardaliPayable:0,
         otherFoodGross:0,otherFoodCommission:0,otherFoodPayable:0,netFoodRevenue:0,netRevenue:0,partnerCost:0,pendingBills:0 };
       byRecord.set(record.id,result);
       sourceKeys.forEach((source,i)=>{
         const g=group(date,source), ordered=weights[i], collected=amounts[i];
         const sourceLines=lines.filter(line=>line.source===source);
+        const sourceCost=source==='chillpill' ? sourceLines.reduce((sum,line)=>sum+(line.cost||0),0) : 0;
         g.ordered+=ordered; g.collected+=collected;
-        g.entries.push({record,result,ordered,collected,cost:0});
+        g.entries.push({record,result,ordered,collected,cost:sourceCost});
         const lineCollections=allocate(collected,sourceLines.map(line=>line.amount));
         sourceLines.forEach((line,index)=>g.lines.push({...line, collected:lineCollections[index], recordId:record.id, customer:record.customer_name || 'Walk-in'}));
       });
@@ -70,13 +91,17 @@
     for (const g of groups.values()) {
       g.paid=g.bill ? payments.filter(p=>p.bill_id===g.bill.id && !p.voided_at).reduce((sum,p)=>sum+cents(p.amount),0) : 0;
       g.pending=g.source!=='chillpill' && !g.bill;
-      g.cost=g.source==='chillpill' ? 0 : g.bill ? cents(g.bill.amount) : g.collected;
+      g.cost=g.source==='chillpill' ? g.entries.reduce((sum,entry)=>sum+(entry.cost||0),0) : g.bill ? cents(g.bill.amount) : g.collected;
       g.net=g.collected-g.cost;
       g.outstanding=g.bill ? Math.max(0,g.cost-g.paid) : 0;
-      const costs=g.bill ? allocate(g.cost,g.entries.map(entry=>entry.ordered)) : g.entries.map(entry=>g.source==='chillpill' ? 0 : entry.collected);
+      const costs=g.source==='chillpill' ? g.entries.map(entry=>entry.cost||0) : g.bill ? allocate(g.cost,g.entries.map(entry=>entry.ordered)) : g.entries.map(entry=>entry.collected);
       g.entries.forEach((entry,i)=>{
         entry.cost=costs[i]; const r=entry.result, net=(entry.collected-entry.cost)/100;
-        if (g.source==='chillpill') r.chillpillFood+=entry.collected/100;
+        if (g.source==='chillpill') {
+          r.chillpillFood+=entry.collected/100;
+          r.chillpillCost+=entry.cost/100;
+          r.chillpillProfit+=net;
+        }
         else {
           const prefix=g.source==='bros_burger' ? 'bros' : g.source==='bardali' ? 'bardali' : 'otherFood';
           r[prefix+'Gross']+=entry.collected/100;
@@ -91,9 +116,9 @@
     }
     for (const r of byRecord.values()) r.netRevenue=r.timeRevenue+r.netFoodRevenue;
     const days=[...groups.values()].map(g=>({...g,ordered:g.ordered/100,collected:g.collected/100,cost:g.cost/100,net:g.net/100,paid:g.paid/100,outstanding:g.outstanding/100,
-      lines:g.lines.map(line=>({...line,amount:line.amount/100,collected:line.collected/100})),orphanCost:g.bill && !g.entries.some(e=>e.ordered>0) ? g.cost/100 : 0 }));
+      lines:g.lines.map(line=>({...line,amount:line.amount/100,collected:line.collected/100,cost:(line.cost||0)/100})),orphanCost:g.bill && !g.entries.some(e=>e.ordered>0) ? g.cost/100 : 0 }));
     return { days, byRecord };
   }
-  const api={calculate,allocate,day}; root.FoodPartnerMath=api;
+  const api={calculate,allocate,day,matchInventory}; root.FoodPartnerMath=api;
   if(typeof module==='object' && module.exports)module.exports=api;
 })(typeof window==='object' ? window : globalThis);

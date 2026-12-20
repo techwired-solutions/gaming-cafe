@@ -13,6 +13,17 @@ result=calculate([{...base,amount:400,paid_amount:200}],[bill],[],[],bd);assert.
 result=calculate([base],[{...bill,amount:90}],[],[],bd);assert.equal(result.days[0].net,-10);
 result=calculate([{...base,food_items:[{supplier:'bardali',name:'Food',price:80,qty:1}]}],[{...bill,supplier_key:'bardali',amount:80}],[],[],bd);assert.equal(result.days[0].net,0);
 result=calculate([{...base,food_items:[{supplier:'chillpill',name:'Snack',price:80,qty:1}]}],[],[],[],bd);assert.equal(result.days[0].net,80);assert.equal(result.days[0].pending,false);
+// ChillPill inventory cost vs customer sell price = profit
+const invChoco=[{id:'inv1',name:'Black Chocopie',supplier:'ChillPill',category:'Snacks',menu_item_id:'m-choco',unit_cost:12,units_per_sale:1,active:true}];
+const chocoOrder={...base,id:'s-choco',amount:40,food_total:40,paid_amount:40,food_items:[{id:'m-choco',name:'Black Chocopie',supplier:'chillpill',price:20,qty:2}]};
+const chocoCalc=calculate([chocoOrder],[],[],[{id:'m-choco',name:'Black Chocopie',price:20,supplier:'chillpill'}],bd,[],invChoco);
+assert.equal(chocoCalc.days[0].collected,40);assert.equal(chocoCalc.days[0].cost,24);assert.equal(chocoCalc.days[0].net,16);
+assert.equal(chocoCalc.byRecord.get('s-choco').chillpillFood,40);assert.equal(chocoCalc.byRecord.get('s-choco').chillpillCost,24);assert.equal(chocoCalc.byRecord.get('s-choco').chillpillProfit,16);
+assert.equal(chocoCalc.days[0].lines[0].unitCost,12);
+// Name fallback matching when inventory item is not yet linked via menu_item_id
+const invUnlinked=[{id:'inv2',name:'Black Chocopie',supplier:'ChillPill',category:'Snacks',menu_item_id:null,unit_cost:10,units_per_sale:1,active:true}];
+const unlinkedCalc=calculate([chocoOrder],[],[],[],bd,[],invUnlinked);
+assert.equal(unlinkedCalc.days[0].cost,20);assert.equal(unlinkedCalc.days[0].net,20);
 result=calculate([], [bill], [], [], bd);assert.equal(result.days[0].orphanCost,50);assert.equal(result.days[0].net,-50);
 assert.equal(day('2026-10-25T19:00:00Z'),'2026-10-26');assert.deepEqual(allocate(100,[1,1,1]),[34,33,33]);
 const three=[0,1,2].map(i=>({...base,id:'s'+i,amount:1,food_total:1,paid_amount:1,food_items:[{supplier:'bros_burger',name:'Tea',price:1,qty:1}]}));
