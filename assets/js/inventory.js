@@ -115,7 +115,16 @@
     return list.filter(item => (!term || [item.name, item.sku, item.supplier].some(value => String(value || '').toLowerCase().includes(term))) &&
       (!category || item.category === category) && (status === 'all' || (status === 'archived' ? !item.active : item.active)) &&
       (status !== 'low' || (Number(item.quantity) > 0 && Number(item.quantity) <= Number(item.reorder_level))) &&
-      (status !== 'out' || Number(item.quantity) === 0));
+      (status !== 'out' || Number(item.quantity) === 0) &&
+      (status !== 'valued' || Number(item.quantity) * Number(item.unit_cost) > 0));
+  }
+  function syncKpiCards(status) {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('#inv-kpis [data-inv-kpi]').forEach(card => {
+      const active = card.dataset.invKpi === status;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-pressed', String(active));
+    });
   }
   function status(message, error = false) {
     $('inv-status').hidden = !message;
@@ -136,7 +145,9 @@
     $('inv-add').hidden = !isAdmin();
     preserveOptions($('inv-category-filter'), '<option value="">All categories</option>' + [...new Set(items.map(item => item.category))].sort().map(category => `<option value="${esc(category)}">${esc(category)}</option>`).join(''));
     preserveOptions($('inv-history-filter'), '<option value="">All items</option>' + items.map(item => `<option value="${esc(item.id)}">${esc(item.name)}${item.active ? '' : ' (archived)'}</option>`).join(''));
-    const visible = filterItems(items, $('inv-search').value, $('inv-category-filter').value, $('inv-stock-filter').value);
+    const stockStatus = $('inv-stock-filter').value;
+    syncKpiCards(stockStatus);
+    const visible = filterItems(items, $('inv-search').value, $('inv-category-filter').value, stockStatus);
     $('inv-empty').hidden = visible.length > 0;
     $('inv-empty').textContent = items.length ? 'No items match these filters.' : 'No inventory items yet. An admin can add your opening stock.';
     $('inv-items').innerHTML = visible.map(item => {
@@ -177,11 +188,11 @@
     loading = true;
     try {
       const all = [];
-      for (let offset = 0; ; offset += 500) {
-        const { data, error } = await env.db().from('inventory_items').select('*').order('name').order('id').range(offset, offset + 499);
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await env.db().from('inventory_items').select('*').order('name').order('id').range(offset, offset + 999);
         if (error) throw error;
         all.push(...(data || []));
-        if (!data || data.length < 500) break;
+        if (!data || data.length < 1000) break;
       }
       items = all; ready = true; $('inv-setup').hidden = true; status(''); render(); await loadHistory();
     } catch (error) {
@@ -272,7 +283,9 @@
     finally { busy = false; $('inv-move-save').disabled = false; }
   }
   function exportStock() {
-    const visible = filterItems(items, $('inv-search').value, $('inv-category-filter').value, $('inv-stock-filter').value);
+    const stockStatus = $('inv-stock-filter').value;
+    syncKpiCards(stockStatus);
+    const visible = filterItems(items, $('inv-search').value, $('inv-category-filter').value, stockStatus);
     // Neutralize spreadsheet formula prefixes in user-entered text.
     const cell = value => '"' + String(typeof value === 'number' ? value : /^[=+@\-\t\r]/.test(String(value || '')) ? "'" + value : value ?? '').replace(/"/g, '""') + '"';
     const rows = [['Name','SKU','Category','Unit','Available quantity','Reorder level','Unit cost NPR','Supplier','Active'], ...visible.map(item => [item.name,item.sku,item.category,item.unit,Number(item.quantity),Number(item.reorder_level),Number(item.unit_cost),item.supplier,item.active ? 'Yes' : 'No'])];
@@ -287,6 +300,15 @@
     $('inv-add').addEventListener('click', event => openItem(null, event.currentTarget));
     $('inv-search').addEventListener('input', render);
     ['inv-category-filter','inv-stock-filter'].forEach(id => $(id).addEventListener('change', render));
+    $('inv-kpis')?.addEventListener('click', event => {
+      const card = event.target.closest('[data-inv-kpi]');
+      if (!card) return;
+      const target = card.dataset.invKpi;
+      const select = $('inv-stock-filter');
+      select.value = (target !== 'active' && select.value === target) ? 'active' : target;
+      render();
+      $('inv-items')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
     $('inv-history-filter').addEventListener('change', async () => { historyLimit = 50; try { await loadHistory(); } catch (error) { status(error.message, true); } });
     $('inv-history-more').addEventListener('click', async () => { historyLimit += 50; try { await loadHistory(); } catch (error) { status(error.message, true); } });
     $('inv-items').addEventListener('click', async event => {

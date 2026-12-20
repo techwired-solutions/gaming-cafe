@@ -16,6 +16,7 @@ assert.equal(filterItems(items, ' dr-1 ', '', 'active')[0].name, 'Coke');
 assert.equal(filterItems(items, 'supplier', '', 'active').length, 1);
 assert.equal(filterItems(items, '', '', 'low')[0].name, 'Chips');
 assert.equal(filterItems(items, '', 'Gaming equipment', 'out')[0].name, 'PS5 controller');
+assert.equal(filterItems(items, '', '', 'valued').length, 2);
 assert.equal(filterItems(items, '', '', 'archived')[0].name, 'Old headset');
 assert.equal(filterItems(items, '', '', 'all').length, 4);
 
@@ -43,7 +44,8 @@ const burgRecs = getMenuMatches('burg', menuItems);
 assert.equal(burgRecs.length, 1);
 assert.equal(burgRecs[0].name, 'Classic Burger');
 const html = fs.readFileSync('dashboard.html', 'utf8');
+for (const kpi of ['active', 'low', 'out', 'valued']) assert.ok(html.includes(`data-inv-kpi="${kpi}"`), `Missing KPI filter card ${kpi}`);
 for (const match of source.matchAll(/\$\('(inv-[a-z-]+)'\)/g)) assert.ok(html.includes(`id="${match[1]}"`), `Missing UI element ${match[1]}`);
 for (const id of [...html.matchAll(/id="(inv-[^"]+)"/g)].map(match => match[1])) assert.equal(html.split(`id="${id}"`).length - 1, 1, `Duplicate element ${id}`);
 assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261026_inventory.sql', 'utf8').trim()));
-console.log('Passed: stock KPIs, equipment/food categories, low/out/archive/search filters, dashboard wiring, and migration parity.');
+console.log('Passed: stock KPIs, clickable KPI filters, equipment/food categories, low/out/valued/archive/search filters, dashboard wiring, and migration parity.');

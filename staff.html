@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChillPill Gaming Cafe — Owner Console</title>
-  <link rel="icon" type="image/png" href="assets/images/logo.png">
-  <link rel="shortcut icon" href="assets/images/logo.png">
+  <link rel="icon" type="image/png" href="assets/images/logo.png?v=20261220_01">
+  <link rel="shortcut icon" href="assets/images/logo.png?v=20261220_01">
   <script src="assets/js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/cafe-floor-plan.css?v=20261118_01">
   <script src="https://cdn.tailwindcss.com/3.4.17" defer></script>
@@ -19,6 +19,15 @@
     .inventory-page { color: var(--text-primary); }
     .inventory-page .inv-muted { color: var(--text-muted); }
     .inv-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+    .kpi-filter-card { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s ease, background-color .15s ease, transform .12s ease, box-shadow .15s ease; }
+    .kpi-filter-card:hover { border-color: var(--acid); transform: translateY(-1px); }
+    .kpi-filter-card:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+    .kpi-filter-card.active { border-color: var(--acid) !important; background: var(--acid-dim) !important; box-shadow: 0 0 0 1px var(--acid); }
+    [data-theme="light"] .kpi-filter-card.active { border-color: #5f8800 !important; background: rgba(95,136,0,.10) !important; box-shadow: 0 0 0 1px #5f8800; }
+    .kpi-filter-chip { border: 1px solid var(--line); background: var(--panel-soft); color: var(--text-secondary); border-radius: 999px; padding: .28rem .75rem; font-size: .75rem; font-weight: 700; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+    .kpi-filter-chip:hover { border-color: var(--acid); color: var(--text-primary); }
+    .kpi-filter-chip.active { border-color: var(--acid); background: var(--acid-dim); color: var(--acid); }
+    [data-theme="light"] .kpi-filter-chip.active { border-color: #5f8800; background: rgba(95,136,0,.12); color: #3d6600; }
     .inv-button { padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .65rem; font-size: .75rem; font-weight: 700; color: var(--text-primary); background: var(--panel-soft); cursor: pointer; }
     .inv-button:hover { border-color: var(--acid); }
     .inv-button:disabled { opacity: .5; cursor: not-allowed; }
@@ -922,7 +931,7 @@
   <!-- Resume-session overlay: shown instantly if a token exists, hidden once auth completes -->
   <div id="resume-overlay" class="hidden">
     <div class="w-14 h-14 rounded-2xl bg-[#d8ff45] p-1.5 shadow-md grid place-items-center border border-[#d8ff45]/60">
-      <img src="assets/images/logo.png" alt="ChillPill" class="w-full h-full object-contain">
+      <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill" class="w-full h-full object-contain">
     </div>
     <p class="text-sm text-slate-400 font-semibold mono animate-pulse">Resuming session…</p>
   </div>
@@ -949,7 +958,7 @@
 
     <form id="lock-form" class="panel rounded-2xl p-8 w-full max-w-sm mx-4">
       <div class="w-14 h-14 rounded-2xl bg-[#d8ff45] p-1.5 shadow-md grid place-items-center mb-4 border border-[#d8ff45]">
-        <img src="assets/images/logo.png" alt="ChillPill Logo" class="w-full h-full object-contain">
+        <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill Logo" class="w-full h-full object-contain">
       </div>
       <h1 id="lock-heading" class="text-xl font-bold">Staff login</h1>
       <p id="lock-subheading" class="text-sm text-slate-400 mt-1 mb-5">Sign in with your ChillPill staff account.</p>
@@ -972,7 +981,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="flex items-center gap-3 px-4 py-4 border-b border-slate-700/70">
         <div class="w-9 h-9 rounded-xl bg-[#d8ff45] p-1 shadow-md grid place-items-center shrink-0 border border-[#d8ff45]">
-          <img src="assets/images/logo.png" alt="ChillPill Logo" class="w-full h-full object-contain">
+          <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill Logo" class="w-full h-full object-contain">
         </div>
         <div class="min-w-0">
           <p id="sidebar-cafe-name" class="font-bold text-sm truncate"><span class="text-white">CHILL</span><span class="brand-pill">PILL</span> Gaming Cafe</p>
@@ -1258,8 +1267,8 @@
               <form id="session-form" novalidate>
 
               <div class="grid sm:grid-cols-3 gap-4">
-                <div><label class="block text-sm font-medium mb-2" for="customer-name">Customer or group</label><input id="customer-name" class="form-control" type="text" required></div>
-                <div><label class="block text-sm font-medium mb-2" for="customer-phone">Customer phone</label><input id="customer-phone" class="form-control" type="tel" required></div>
+                <div><label class="block text-sm font-medium mb-2" for="customer-name">Customer or group <span class="text-xs font-normal text-slate-400">(or phone)</span></label><input id="customer-name" class="form-control" type="text" placeholder="Name or group"></div>
+                <div><label class="block text-sm font-medium mb-2" for="customer-phone">Customer phone <span class="text-xs font-normal text-slate-400">(optional if name given)</span></label><input id="customer-phone" class="form-control" type="tel" placeholder="Optional for physical card / name-only"></div>
                 <div><label class="block text-sm font-medium mb-2" for="session-status">Current status</label>
                   <select id="session-status" class="form-control">
                     <option id="session-status-active-option" value="Active">Active (playing now)</option>
@@ -1326,7 +1335,7 @@
                     <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d8ff45]"></div>
                   </label>
                 </div>
-                <div id="ns-loyalty-options" class="grid sm:grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
+                <div id="ns-loyalty-options" class="grid sm:grid-cols-3 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
                   <div>
                     <label class="block text-[11px] inv-muted mb-1" for="ns-loyalty-source">Reward source</label>
                     <select id="ns-loyalty-source" class="form-control text-xs py-1.5">
@@ -1335,10 +1344,14 @@
                     </select>
                   </div>
                   <div>
+                    <label class="block text-[11px] inv-muted mb-1" for="ns-loyalty-username">Unique username <span class="opacity-75">(if duplicate name)</span></label>
+                    <input id="ns-loyalty-username" type="text" class="form-control text-xs py-1.5" placeholder="e.g. rohan-2" autocomplete="off">
+                  </div>
+                  <div>
                     <label class="block text-[11px] inv-muted mb-1" for="ns-loyalty-note">Card ref / note (optional)</label>
                     <input id="ns-loyalty-note" type="text" class="form-control text-xs py-1.5" placeholder="e.g. Card #12 collected" hidden>
                   </div>
-                  <p class="sm:col-span-2 text-[11px] inv-muted">Up to 1 free hour on the primary cabin; food stays payable. Applied and recorded in ChillPill Loyalty at checkout.</p>
+                  <p class="sm:col-span-3 text-[11px] inv-muted">Up to 1 free hour on the primary cabin; food stays payable. Applied and recorded in ChillPill Loyalty at checkout.</p>
                 </div>
               </div>
 
@@ -2471,16 +2484,16 @@
   <div id="inv-status" role="status" class="inv-notice mb-4" hidden>Loading inventory…</div>
   <div id="inv-setup" class="inv-notice mb-4" hidden><h3 class="font-bold mb-1">Set up your cafe inventory</h3><p class="text-sm">An admin needs to run the inventory migration once in Supabase SQL Editor. Existing sales and menu items will be kept.</p><a class="underline text-sm" href="supabase/migrations/20261026_inventory.sql" download>Download inventory setup SQL</a><button type="button" id="inv-copy-setup" class="inv-button ml-2 mt-2">Copy setup SQL</button><p class="inv-muted text-xs mt-2">After running the SQL, click Refresh. Stock starts from the opening quantities you enter; past sales are not deducted.</p></div>
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5" id="inv-kpis">
-    <div class="inv-surface p-4"><p class="text-xs inv-muted">Active items</p><strong id="inv-total" class="mono text-2xl">—</strong></div>
-    <div class="inv-surface p-4"><p class="text-xs inv-muted">Low stock</p><strong id="inv-low" class="mono text-2xl">—</strong></div>
-    <div class="inv-surface p-4"><p class="text-xs inv-muted">Out of stock / unavailable</p><strong id="inv-out" class="mono text-2xl">—</strong></div>
-    <div class="inv-surface p-4"><p class="text-xs inv-muted">On-hand value at cost</p><strong id="inv-value" class="mono text-xl">—</strong></div>
+    <button type="button" class="inv-surface kpi-filter-card p-4" data-inv-kpi="active" aria-pressed="true"><p class="text-xs inv-muted">Active items</p><strong id="inv-total" class="mono text-2xl">—</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+    <button type="button" class="inv-surface kpi-filter-card p-4" data-inv-kpi="low" aria-pressed="false"><p class="text-xs inv-muted">Low stock</p><strong id="inv-low" class="mono text-2xl">—</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+    <button type="button" class="inv-surface kpi-filter-card p-4" data-inv-kpi="out" aria-pressed="false"><p class="text-xs inv-muted">Out of stock / unavailable</p><strong id="inv-out" class="mono text-2xl">—</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+    <button type="button" class="inv-surface kpi-filter-card p-4" data-inv-kpi="valued" aria-pressed="false"><p class="text-xs inv-muted">On-hand value at cost</p><strong id="inv-value" class="mono text-xl">—</strong><span class="block text-[10px] inv-muted mt-1">Click to show valued stock</span></button>
   </div>
   <div class="inv-surface p-4 mb-5">
     <div class="flex flex-wrap items-end gap-3 mb-4">
       <label class="flex-1 min-w-40 text-xs inv-muted">Search inventory<input id="inv-search" type="search" class="form-control mt-1" placeholder="Name, SKU, supplier…"></label>
       <label class="text-xs inv-muted">Category<select id="inv-category-filter" class="form-control mt-1"><option value="">All categories</option></select></label>
-      <label class="text-xs inv-muted">Stock status<select id="inv-stock-filter" class="form-control mt-1"><option value="active">Active items</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="archived">Archived items</option><option value="all">All items</option></select></label>
+      <label class="text-xs inv-muted">Stock status<select id="inv-stock-filter" class="form-control mt-1"><option value="active">Active items</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="valued">Valued in stock</option><option value="archived">Archived items</option><option value="all">All items</option></select></label>
     </div>
     <div class="overflow-x-auto"><table class="w-full text-sm inv-table"><thead><tr><th>Item</th><th>Available / on hand</th><th>Reorder at</th><th>Unit cost</th><th>Status</th><th>Actions</th></tr></thead><tbody id="inv-items"></tbody></table></div>
     <p id="inv-empty" class="text-sm inv-muted py-6 text-center" hidden>No inventory items yet. Add opening stock to get started.</p>
@@ -2670,10 +2683,23 @@
         <section id="page-loyalty" class="page-view inventory-page">
           <div class="flex items-center justify-between gap-3 mb-4"><div><h2 class="text-2xl font-bold">ChillPill Loyalty</h2><p class="inv-muted text-sm">Play an hour, earn a stamp. Collect 10 stamps for one free hour.</p></div><button id="loyalty-refresh" class="inv-button" type="button">Refresh</button></div>
           <p class="inv-surface rounded-xl p-4 text-sm mb-4">Stamps are rounded down separately for each completed visit: 59 minutes = 0, 60 minutes = 1, 120 minutes = 2. Short visits never combine across days. Overlapping stations count once and pauses do not earn stamps. Use a customer's phone consistently. Redeem an available reward during checkout.</p>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4"><div class="inv-surface rounded-xl p-4">Customers<strong id="loyalty-customers" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Lifetime stamps<strong id="loyalty-stamps" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Free hours available<strong id="loyalty-ready" class="block text-2xl">0</strong></div><div class="inv-surface rounded-xl p-4">Rewards redeemed<strong id="loyalty-redeemed" class="block text-2xl">0</strong></div></div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4" id="loyalty-kpis">
+            <button type="button" class="inv-surface kpi-filter-card rounded-xl p-4 active" data-loyalty-kpi="all" aria-pressed="true"><span class="text-xs inv-muted">Customers</span><strong id="loyalty-customers" class="block text-2xl">0</strong><span class="block text-[10px] inv-muted mt-1">Click to show all</span></button>
+            <button type="button" class="inv-surface kpi-filter-card rounded-xl p-4" data-loyalty-kpi="stamps" aria-pressed="false"><span class="text-xs inv-muted">Lifetime stamps</span><strong id="loyalty-stamps" class="block text-2xl">0</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+            <button type="button" class="inv-surface kpi-filter-card rounded-xl p-4" data-loyalty-kpi="available" aria-pressed="false"><span class="text-xs inv-muted">Free hours available</span><strong id="loyalty-ready" class="block text-2xl">0</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+            <button type="button" class="inv-surface kpi-filter-card rounded-xl p-4" data-loyalty-kpi="redeemed" aria-pressed="false"><span class="text-xs inv-muted">Rewards redeemed</span><strong id="loyalty-redeemed" class="block text-2xl">0</strong><span class="block text-[10px] inv-muted mt-1">Click to filter</span></button>
+          </div>
           <p id="loyalty-status" class="inv-muted text-sm mb-3" role="status"></p>
-          <p class="inv-muted text-xs mb-3">Historical visits use recorded station times; old missing pause history is estimated conservatively. Correcting, cancelling or deleting a visit updates its stamps. A corrected stamp deficit must be recovered before further rewards.</p>
-          <input id="loyalty-search" class="form-control mb-4" type="search" placeholder="Search customer name or phone" aria-label="Search loyalty customers">
+          <p class="inv-muted text-xs mb-3">Customers with a name, phone, or unique username are tracked here — including name-only visitors using physical stamp cards. Click <strong>Edit details</strong> on any customer to add a phone number, name, or unique username later. A corrected stamp deficit must be recovered before further rewards.</p>
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <button type="button" class="kpi-filter-chip active" data-loyalty-chip="all">All</button>
+            <button type="button" class="kpi-filter-chip" data-loyalty-chip="available">Free hours available</button>
+            <button type="button" class="kpi-filter-chip" data-loyalty-chip="no_phone">No phone number</button>
+            <button type="button" class="kpi-filter-chip" data-loyalty-chip="no_name">Phone only (no name)</button>
+            <button type="button" class="kpi-filter-chip" data-loyalty-chip="redeemed">Has redeemed</button>
+            <span id="loyalty-filter-label" class="text-xs inv-muted ml-auto"></span>
+          </div>
+          <input id="loyalty-search" class="form-control mb-4" type="search" placeholder="Search customer name, phone, or @username" aria-label="Search loyalty customers">
           <div id="loyalty-list"></div>
         </section>
         <!-- ===================== STAFF (admin) ===================== -->
@@ -2845,6 +2871,28 @@
       <button id="checkout-cancel" type="button" class="w-full mt-3 rounded-xl border border-slate-700 py-2.5 text-xs text-slate-400 hover:text-white">Cancel</button>
     </div>
   </div>
+
+<div id="loyalty-edit-modal" class="modal-overlay inventory-page" role="dialog" aria-modal="true" aria-labelledby="loyalty-edit-title">
+  <form id="loyalty-edit-form" class="panel inv-surface rounded-2xl p-5 w-full max-w-md">
+    <h3 id="loyalty-edit-title" class="text-xl font-bold mb-1">Edit loyalty customer</h3>
+    <p class="text-xs inv-muted mb-4">Add a missing phone number, update the name, or assign a unique username to tell customers with the same name apart.</p>
+    <input type="hidden" id="loyalty-edit-old-key">
+    <div class="space-y-3">
+      <label class="block text-xs inv-muted">Customer name<input id="loyalty-edit-name" type="text" class="form-control mt-1" placeholder="e.g. Rohan Sharma"></label>
+      <label class="block text-xs inv-muted">Phone number <span class="opacity-75">(optional)</span><input id="loyalty-edit-phone" type="tel" class="form-control mt-1" placeholder="e.g. 9841234567"></label>
+      <label class="block text-xs inv-muted">Unique username <span class="opacity-75">(recommended if duplicate name)</span><input id="loyalty-edit-username" type="text" class="form-control mt-1" placeholder="e.g. rohan-2" autocomplete="off"></label>
+      <label id="loyalty-edit-merge-wrap" class="flex items-start gap-2 text-xs inv-muted p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10" hidden>
+        <input id="loyalty-edit-merge" type="checkbox" class="mt-0.5 rounded accent-[#d8ff45]">
+        <span>Merge stamps and reward history into the existing matching customer profile (leave unchecked to pick a unique username instead).</span>
+      </label>
+    </div>
+    <p id="loyalty-edit-message" class="text-xs min-h-5 mt-3 inv-error" role="status"></p>
+    <div class="flex justify-end gap-2 mt-4">
+      <button type="button" id="loyalty-edit-cancel" class="inv-button">Cancel</button>
+      <button type="submit" id="loyalty-edit-save" class="inv-button inv-primary">Save details</button>
+    </div>
+  </form>
+</div>
 
 <div id="inv-item-modal" class="modal-overlay inventory-page" role="dialog" aria-modal="true" aria-labelledby="inv-item-title">
   <form id="inv-item-form" class="panel inv-surface rounded-2xl p-5 w-full max-w-xl" style="max-height:90vh;overflow-y:auto">
@@ -3128,7 +3176,7 @@
             <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d8ff45]"></div>
           </label>
         </div>
-        <div id="edit-loyalty-options" class="grid sm:grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
+        <div id="edit-loyalty-options" class="grid sm:grid-cols-3 gap-2.5 mt-3 pt-2.5 border-t border-slate-700/60" hidden>
           <div>
             <label class="block text-[11px] inv-muted mb-1" for="edit-loyalty-source">Reward source</label>
             <select id="edit-loyalty-source" class="form-control text-xs py-1.5">
@@ -3137,10 +3185,14 @@
             </select>
           </div>
           <div>
+            <label class="block text-[11px] inv-muted mb-1" for="edit-loyalty-username">Unique username <span class="opacity-75">(optional)</span></label>
+            <input id="edit-loyalty-username" type="text" class="form-control text-xs py-1.5" placeholder="e.g. rohan-2" autocomplete="off">
+          </div>
+          <div>
             <label class="block text-[11px] inv-muted mb-1" for="edit-loyalty-note">Card ref / note (optional)</label>
             <input id="edit-loyalty-note" type="text" class="form-control text-xs py-1.5" placeholder="e.g. Card #12 collected" hidden>
           </div>
-          <p class="sm:col-span-2 text-[11px] inv-muted">Will be auto-applied at Checkout and recorded in ChillPill Loyalty.</p>
+          <p class="sm:col-span-3 text-[11px] inv-muted">Will be auto-applied at Checkout and recorded in ChillPill Loyalty.</p>
         </div>
       </div>
 
@@ -4888,22 +4940,22 @@
   <script defer src="assets/js/supabaseClient.js"></script>
   <script defer src="assets/js/passwordHash.js"></script>
   <script defer src="assets/js/food-partner-math.js?v=20261117_01"></script>
-  <script defer src="assets/js/food-partners.js?v=20261117_01"></script>
+  <script defer src="assets/js/food-partners.js?v=20261220_01"></script>
   <script defer src="assets/js/accounting-math.js?v=20261027_02"></script>
-  <script defer src="assets/js/accounting-admin.js?v=20261027_01"></script>
-  <script defer src="assets/js/accounting.js?v=20261117_01"></script>
-  <script defer src="assets/js/inventory.js?v=20261031_01"></script>
-  <script defer src="assets/js/loyalty.js?v=20261219_01"></script>
+  <script defer src="assets/js/accounting-admin.js?v=20261220_01"></script>
+  <script defer src="assets/js/accounting.js?v=20261220_01"></script>
+  <script defer src="assets/js/inventory.js?v=20261220_01"></script>
+  <script defer src="assets/js/loyalty.js?v=20261220_01"></script>
   <script defer src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
   <script defer src="assets/js/archive-math.js?v=20261117_01"></script>
   <script defer src="assets/js/statements-files.js?v=20261117_01"></script>
-  <script defer src="assets/js/record-archives.js?v=20261118_01"></script>
+  <script defer src="assets/js/record-archives.js?v=20261220_01"></script>
   <script defer src="assets/js/statements-data.js?v=20261117_01"></script>
   <script defer src="assets/js/statements-pdf.js?v=20261027_01"></script>
   <script defer src="assets/js/statements.js?v=20261117_01"></script>
   <script defer src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
   <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script defer src="assets/js/dashboard.js?v=20261219_01"></script>
+  <script defer src="assets/js/dashboard.js?v=20261220_01"></script>
   <script defer src="assets/js/tournament.js?v=20260930"></script>
 </body>
 </html>

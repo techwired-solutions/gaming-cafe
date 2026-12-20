@@ -42,7 +42,7 @@
   $('fp-legacy').innerHTML=legacy($('fp-source-filter').value||null).map(e=>`<p class="py-2">${esc(e.date||(e.expense_date||'').slice(0,10))} · ${esc(e.title)} · ${money(e.amount)}</p>`).join('')||'<p class="inv-muted">No unlinked historical supplier payouts.</p>';
   $('fp-new-bill').disabled=!ready;
  }
- async function fetchAll(table){const rows=[];for(let offset=0;;offset+=500){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}}
+ async function fetchAll(table){const rows=[];for(let offset=0;;offset+=1000){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)return rows;}}
  async function load(){
   if(!env?.db()||!env.staff()||env.staff().role!=='admin')return;
   if(loading){queued=true;return;}loading=true;

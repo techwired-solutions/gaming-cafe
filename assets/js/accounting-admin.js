@@ -18,7 +18,7 @@
   if(type==='capital')return {partner:r?.partner_name||'',amount:r?.amount||'',date:r?.contribution_date||today(),account:r?.receiving_account||'unclassified',historical:String(r?.accounting_historical!==false),notes:r?.notes||''};
   return {kind:r.kind,amount:r.amount,date:r.business_date,from:r.from_account||'cash',to:r.to_account||'bank',party:r.party,reference:r.reference};
  }
- async function all(table){let result=[];for(let offset=0;;offset+=500){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+499);if(error)throw error;result.push(...data);if(data.length<500)return result;}}
+ async function all(table){let result=[];for(let offset=0;;offset+=1000){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+999);if(error)throw error;result.push(...data);if(data.length<1000)return result;}}
  async function load(){if(!isAdmin())return;try{[partners,corrections]=await Promise.all([all('accounting_partners'),all('accounting_corrections')]);ready=true;$('ac-admin-status').hidden=true;}catch(error){ready=false;$('ac-admin-status').hidden=false;$('ac-admin-status').textContent='Admin editing and shared commitments need setup: run supabase/migrations/20261027_accounting_admin.sql, then refresh.';}}
  const editButton=(type,id,label='Edit')=>`<button class="inv-button" type="button" data-ac-edit="${type}" data-id="${esc(id)}" ${ready?'':'disabled'}>${label}</button>`;
  function localCommitments(){try{const v=JSON.parse(localStorage.getItem('chillpill_capital_committed')||'{}');return Object.entries(v).filter(([name,amount])=>name.trim()&&Number.isFinite(Number(amount))&&Number(amount)>=0);}catch{return [];}}

@@ -8,7 +8,7 @@
  const period=()=>({from:$('ac-from').value||data.entries.map(e=>e.business_date).sort()[0]||today(),to:$('ac-to').value||today()}),inPeriod=date=>date&&date>=period().from&&date<=period().to;
  const rows=()=>M().expenseRows(data.expenses,data.payments);
  function notice(text,error=false){$('ac-status').hidden=!text;$('ac-status').textContent=text;$('ac-status').classList.toggle('inv-error',error);}
- async function all(table){const result=[];for(let offset=0;;offset+=500){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+499);if(error)throw error;result.push(...(data||[]));if(!data||data.length<500)return result;}}
+ async function all(table){const result=[];for(let offset=0;;offset+=1000){const {data,error}=await env.db().from(table).select('*').order('id').range(offset,offset+999);if(error)throw error;result.push(...(data||[]));if(!data||data.length<1000)return result;}}
  async function load(){if(!env?.db()||!env.staff())return;if(loading){queued=true;return;}loading=true;
   try{const settings=await all('accounting_settings');if(!settings.length)throw Error('Accounting settings not initialized.');
    if(isAdmin()){const tables=['accounting_entries','accounting_lines','accounting_expense_payments','accounting_balance_checks','accounting_transactions','expenses','capital_contributions'];const result=await Promise.all(tables.map(all));[data.entries,data.lines,data.payments,data.checks,data.transactions,data.expenses,data.capital]=result;}

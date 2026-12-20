@@ -2183,8 +2183,8 @@
     if (foodOnly && !status.disabled) status.dataset.previousStatus = status.value;
     status.disabled = foodOnly;
     status.parentElement.classList.toggle("hidden", foodOnly);
-    document.getElementById("customer-phone").required = !foodOnly;
-    document.getElementById("customer-name").required = !foodOnly;
+    document.getElementById("customer-phone").required = false;
+    document.getElementById("customer-name").required = false;
     document.getElementById("save-button").textContent = foodOnly ? "Save Food Order" : "Save session";
     const floorSection=document.getElementById("ns-floor-section");if(floorSection)floorSection.hidden=false;
     window.CafeFloorPlan?.render();
@@ -2546,6 +2546,8 @@
         } else {
           menuItems = menuItems.filter((m) => m.id !== item.id);
           renderMenu();
+          window.ChillPillInventory?.refreshMenu?.();
+          window.FoodPartners?.refresh?.();
           refreshFoodMenus();
           showToast("Menu item deleted.");
         }
@@ -2598,6 +2600,8 @@
           item.price = newPrice;
           item.supplier = newSupplier;
           renderMenu();
+          window.ChillPillInventory?.refreshMenu?.();
+          window.FoodPartners?.refresh?.();
           refreshFoodMenus();
           showToast("Menu item updated.");
         }
@@ -6207,6 +6211,7 @@
       let customerPhone = document.getElementById("edit-customer-phone").value.trim();
       const msgEl = document.getElementById("edit-session-message");
 
+      const editUsername = window.CafeLoyalty?.editUsername?.() || "";
       if (isInternal) {
         if (!customerName) customerName = "Internal Sale";
         if (!station) station = isFoodOnly ? "Counter / Cafe" : "Internal / Cafe";
@@ -6216,8 +6221,10 @@
         if (!station) station = "Counter / Cafe";
         if (!customerPhone) customerPhone = "";
       } else {
+        if (!customerName && customerPhone) customerName = customerPhone;
+        else if (!customerName && editUsername) customerName = "@" + editUsername;
         if (!station || !customerName) {
-          msgEl.textContent = "Station and customer name can't be empty.";
+          msgEl.textContent = "Station and a customer name, phone, or username are required.";
           msgEl.className = "text-sm min-h-5 mt-2 text-red-300";
           return;
         }
@@ -6308,8 +6315,9 @@
         finalNotes = window.CafeLoyalty.stripTag(finalNotes);
         const editLoyaltyMark = (!isInternal && !isFoodOnly && !isWaived && (editTarget.status === "Active" || editTarget.status === "Booked")) ? window.CafeLoyalty.editMark?.() : null;
         if (editLoyaltyMark) {
-          if (!window.CafeLoyalty.normalizePhone?.(customerPhone)) {
-            msgEl.textContent = "Enter a valid customer phone number (7+ digits) to mark a loyalty reward.";
+          const editKey = window.CafeLoyalty.loyaltyKey?.(customerPhone, customerName, editLoyaltyMark.username);
+          if (!editKey) {
+            msgEl.textContent = "Enter a customer name, unique username, or valid phone number to mark a loyalty reward.";
             msgEl.className = "text-sm min-h-5 mt-2 text-red-300";
             return;
           }
@@ -6371,7 +6379,8 @@
         extra_stations: extraStations,
         discount_amount: isFoodOnly ? 0 : (discount ? discount.amount : 0),
         discount_type: (!isFoodOnly && discount && discount.amount > 0) ? discount.mode : null,
-        discount_value: (!isFoodOnly && discount && discount.amount > 0) ? discount.value : 0
+        discount_value: (!isFoodOnly && discount && discount.amount > 0) ? discount.value : 0,
+        loyalty_username: (!isInternal && !isFoodOnly) ? (editUsername || null) : null
       };
 
       if (isPaid || (isPartial && paidAmount > 0)) {
@@ -6388,12 +6397,15 @@
         .update(updatePayload)
         .eq("id", editTarget.id);
 
-      // Resilient fallback if paid_amount / due_amount / cash_amount / online_amount not present in PostgREST schema cache
-      if (error && (error.message.includes("paid_amount") || error.message.includes("due_amount") || error.message.includes("cash_amount") || error.message.includes("online_amount") || error.code === "PGRST204")) {
-        delete updatePayload.paid_amount;
-        delete updatePayload.due_amount;
-        delete updatePayload.cash_amount;
-        delete updatePayload.online_amount;
+      // Resilient fallback if optional columns not present in PostgREST schema cache
+      if (error && (error.message.includes("paid_amount") || error.message.includes("due_amount") || error.message.includes("cash_amount") || error.message.includes("online_amount") || error.message.includes("loyalty_username") || error.code === "PGRST204")) {
+        if (error.message.includes("loyalty_username") || error.code === "PGRST204") delete updatePayload.loyalty_username;
+        if (error.message.includes("paid_amount") || error.message.includes("due_amount") || error.message.includes("cash_amount") || error.message.includes("online_amount") || error.code === "PGRST204") {
+          delete updatePayload.paid_amount;
+          delete updatePayload.due_amount;
+          delete updatePayload.cash_amount;
+          delete updatePayload.online_amount;
+        }
         const retry = await window.sb.from("sessions").update(updatePayload).eq("id", editTarget.id);
         error = retry.error;
       }
@@ -7477,6 +7489,7 @@
       if (!item) return;
       const { error } = await window.sb.from("waiting_list").update({ status: "Cancelled" }).eq("id", item.id);
       if (error) showToast("Could not remove from the waiting list.");
+      else fetchWaitingList();
     });
     card.querySelector(".wl-start").addEventListener("click", () => {
       const item = waitingList.find((w) => w.id === card.dataset.waitId);
@@ -9353,6 +9366,7 @@
         if (staff.id === currentStaff.id && staff.active) return showToast("You can't deactivate your own account while signed in.");
         const { error } = await window.sb.from("staff").update({ active: !staff.active }).eq("id", staff.id);
         if (error) showToast("Could not update this account.");
+        else fetchStaff();
       });
       row.querySelector(".reset-password").addEventListener("click", () => {
         openStaffResetPwModal(staff);
@@ -9464,7 +9478,9 @@
 
   // ---------- expenses & capital ----------
   async function fetchExpenses() {
+    const generation = (fetchExpenses.generation || 0) + 1; fetchExpenses.generation = generation;
     const { data, error } = await window.sb.from("expenses").select("*").order("expense_date", { ascending: false });
+    if (generation !== fetchExpenses.generation) return;
     if (error) {
       console.error("[ChillPill] Error loading expenses:", error);
       showToast("Could not load expenses: " + (error.message || "check database"));
@@ -9598,7 +9614,9 @@
   }
 
   async function fetchNotices() {
+    const generation = (fetchNotices.generation || 0) + 1; fetchNotices.generation = generation;
     const { data, error } = await window.sb.from("notices").select("*").order("created_at", { ascending: false });
+    if (generation !== fetchNotices.generation) return;
     if (error) {
       console.error("[ChillPill] Error loading notices:", error);
       showToast("Could not load notices: " + (error.message || "check database"));
@@ -9609,9 +9627,15 @@
   }
 
   // ---------- time-based alerts ----------
+  let lastAlertRenderAt = 0;
   function checkTimeAlerts() {
-    renderAllLists();
-    renderWaitingList();
+    const nowMs = Date.now();
+    const hasActive = records.some((r) => r.status === "Active" || r.status === "Booked");
+    if (nowMs - lastAlertRenderAt >= 30000 || (hasActive && nowMs - lastAlertRenderAt >= 15000)) {
+      lastAlertRenderAt = nowMs;
+      if (hasActive) renderAllLists();
+      if (waitingList.length > 0) renderWaitingList();
+    }
 
     records
       .filter((r) => r.status === "Active" && r.end_time && !isStationCompleted(r, getRecordStations(r)[0]?.name) && !isStationPaused(r, getRecordStations(r)[0]?.name))
@@ -9643,17 +9667,19 @@
   async function fetchSessions() {
     const generation=(fetchSessions.generation||0)+1;fetchSessions.generation=generation;
     const all = [];
-    for (let offset=0;;offset+=500) {
-      const {data,error} = await window.sb.from("sessions").select("*").order("created_at",{ascending:false}).order("id").range(offset,offset+499);
+    for (let offset=0;;offset+=1000) {
+      const {data,error} = await window.sb.from("sessions").select("*").order("created_at",{ascending:false}).order("id").range(offset,offset+999);
       if(generation!==fetchSessions.generation)return;
       if (error) { showMessage("Could not load records: "+error.message,true); return; }
-      all.push(...(data||[])); if (!data || data.length<500) break;
+      all.push(...(data||[])); if (!data || data.length<1000) break;
     }
     records=all.filter(row => !deletedRecordIds.has(String(row.id))); renderAllLists();
   }
 
   async function fetchMenu() {
+    const generation = (fetchMenu.generation || 0) + 1; fetchMenu.generation = generation;
     const { data, error } = await window.sb.from("menu_items").select("*").order("created_at", { ascending: true });
+    if (generation !== fetchMenu.generation) return;
     if (error) { showToast("Could not load the menu."); return; }
     menuItems = data || [];
     renderMenu();
@@ -9663,7 +9689,9 @@
   }
 
   async function fetchSettings() {
+    const generation = (fetchSettings.generation || 0) + 1; fetchSettings.generation = generation;
     const { data, error } = await window.sb.from("settings").select("*").eq("id", 1).maybeSingle();
+    if (generation !== fetchSettings.generation) return;
     if (error || !data) return;
     cafeSettings = data;
     if (data.bros_burger_whatsapp != null) partnerSettings.bros_burger_whatsapp = data.bros_burger_whatsapp;
@@ -9676,21 +9704,27 @@
   }
 
   async function fetchStaff() {
+    const generation = (fetchStaff.generation || 0) + 1; fetchStaff.generation = generation;
     const { data, error } = await window.sb.from("staff").select("*").order("created_at", { ascending: true });
+    if (generation !== fetchStaff.generation) return;
     if (error) return;
     staffList = data || [];
     renderStaffList();
   }
 
   async function fetchWaitingList() {
+    const generation = (fetchWaitingList.generation || 0) + 1; fetchWaitingList.generation = generation;
     const { data, error } = await window.sb.from("waiting_list").select("*").eq("status", "Waiting").order("created_at", { ascending: true });
+    if (generation !== fetchWaitingList.generation) return;
     if (error) return;
     waitingList = data || [];
     renderWaitingList();
   }
 
   async function fetchStations() {
+    const generation = (fetchStations.generation || 0) + 1; fetchStations.generation = generation;
     const { data, error } = await window.sb.from("stations").select("*").order("name", { ascending: true });
+    if (generation !== fetchStations.generation) return;
     if (error) return;
     stations = data || [];
     renderStationDatalist();
@@ -9700,7 +9734,9 @@
   }
 
   async function fetchTables() {
+    const generation = (fetchTables.generation || 0) + 1; fetchTables.generation = generation;
     const { data, error } = await window.sb.from("tables").select("*").order("name", { ascending: true });
+    if (generation !== fetchTables.generation) return;
     if (error) return;
     waitingTables = data || [];
     renderTableDatalist();
@@ -9713,27 +9749,38 @@
   }
 
   async function loadAll() {
-    await window.CafeArchive.load();
-    await Promise.allSettled([
+    // Load core operational views first in parallel so the dashboard opens quickly
+    // without blocking on archive summaries or admin-only accounting tables.
+    const corePromise = Promise.allSettled([
+      fetchSettings(),
+      fetchStations(),
       fetchSessions(),
       fetchMenu(),
+      fetchWaitingList(),
+      fetchTables()
+    ]);
+    await corePromise;
+    sdkReady = true;
+    setConnectionStatus(true, "Connected");
+
+    // Load secondary/admin datasets in parallel without stalling initial interaction.
+    await Promise.allSettled([
+      fetchStaff(),
+      fetchExpenses(),
+      fetchNotices(),
+      window.CafeArchive.load(),
       window.ChillPillInventory.load(),
       window.FoodPartners.load(),
       window.CafeAccounting.load(),
       window.CafeLoyalty.load(),
-      fetchSettings(),
-      fetchStaff(),
-      fetchWaitingList(),
-      fetchStations(),
-      fetchTables(),
-      fetchExpenses(),
-      fetchNotices(),
       fetchTournamentFinances(),
       typeof window._fetchTournaments === "function" ? window._fetchTournaments() : Promise.resolve()
     ]);
   }
 
   const realtimeRefreshTimers=new Map();
+  let realtimeReconnectTimer=null;
+  let lastVisibilityRefreshAt=0;
   function queueRealtimeRefresh(key,work){
     clearTimeout(realtimeRefreshTimers.get(key));
     realtimeRefreshTimers.set(key,setTimeout(()=>{
@@ -9742,6 +9789,11 @@
     },200));
   }
   function subscribeRealtime() {
+    if (!window.sb) return;
+    if (realtimeChannel) {
+      try { window.sb.removeChannel(realtimeChannel); } catch (_) {}
+      realtimeChannel = null;
+    }
     realtimeChannel = window.sb
       .channel("chillpill-dashboard")
       .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, () => queueRealtimeRefresh("sessions",fetchSessions))
@@ -9749,30 +9801,55 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_carryforward" }, () => queueRealtimeRefresh("archives",()=>window.CafeArchive.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_visits" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_rewards" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
-      .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, fetchMenu)
+      .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_profiles" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, () => queueRealtimeRefresh("menu",fetchMenu))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_partners" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_corrections" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_transactions" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_expense_payments" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_balance_checks" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
-      .on("postgres_changes", { event: "*", schema: "public", table: "food_partner_bills" }, () => window.FoodPartners.load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "food_partner_payments" }, () => window.FoodPartners.load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "food_partner_bills" }, () => queueRealtimeRefresh("food_partners",()=>window.FoodPartners.load()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "food_partner_payments" }, () => queueRealtimeRefresh("food_partners",()=>window.FoodPartners.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_items" }, () => queueRealtimeRefresh("inventory",()=>window.ChillPillInventory.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_movements" }, () => queueRealtimeRefresh("inventory",()=>window.ChillPillInventory.load()))
-      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, fetchSettings)
-      .on("postgres_changes", { event: "*", schema: "public", table: "staff" }, fetchStaff)
+      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => queueRealtimeRefresh("settings",fetchSettings))
+      .on("postgres_changes", { event: "*", schema: "public", table: "staff" }, () => queueRealtimeRefresh("staff",fetchStaff))
       .on("postgres_changes", { event: "*", schema: "public", table: "waiting_list" }, () => queueRealtimeRefresh("waiting",fetchWaitingList))
-      .on("postgres_changes", { event: "*", schema: "public", table: "stations" }, fetchStations)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tables" }, fetchTables)
-      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, async () => { await fetchExpenses(); window.CafeAccounting.load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "notices" }, fetchNotices)
+      .on("postgres_changes", { event: "*", schema: "public", table: "stations" }, () => queueRealtimeRefresh("stations",fetchStations))
+      .on("postgres_changes", { event: "*", schema: "public", table: "tables" }, () => queueRealtimeRefresh("tables",fetchTables))
+      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => queueRealtimeRefresh("expenses", async () => { await fetchExpenses(); window.CafeAccounting.load(); }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "notices" }, () => queueRealtimeRefresh("notices",fetchNotices))
       .on("postgres_changes", { event: "*", schema: "public", table: "capital_contributions" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
-      .on("postgres_changes", { event: "*", schema: "public", table: "tournaments" }, async () => { await fetchTournamentFinances(); renderRevenue(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "tournament_players" }, async () => { await fetchTournamentFinances(); renderRevenue(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tournaments" }, () => queueRealtimeRefresh("tournaments", async () => { await fetchTournamentFinances(); renderRevenue(); }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "tournament_players" }, () => queueRealtimeRefresh("tournaments", async () => { await fetchTournamentFinances(); renderRevenue(); }))
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") setConnectionStatus(true, "Live");
+        if (status === "SUBSCRIBED") {
+          clearTimeout(realtimeReconnectTimer);
+          setConnectionStatus(true, "Live");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setConnectionStatus(false, "Reconnecting…");
+          clearTimeout(realtimeReconnectTimer);
+          realtimeReconnectTimer = setTimeout(() => {
+            if (navigator.onLine !== false) subscribeRealtime();
+          }, 4000);
+        }
       });
+  }
+  function bindFreshnessListeners() {
+    if (bindFreshnessListeners.done) return;
+    bindFreshnessListeners.done = true;
+    const syncFresh = () => {
+      if (!sdkReady || !window.sb || navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastVisibilityRefreshAt < 10000) return;
+      lastVisibilityRefreshAt = now;
+      loadAll().catch(() => {});
+      if (!realtimeChannel || realtimeChannel.state !== "joined") subscribeRealtime();
+    };
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncFresh(); });
+    window.addEventListener("online", () => { setConnectionStatus(false, "Reconnecting…"); syncFresh(); });
+    window.addEventListener("offline", () => setConnectionStatus(false, "Offline"));
   }
 
   // ---------- bootstrap ----------
@@ -9792,7 +9869,7 @@
     initCabinMaps();
     initCabinSound();
     window.CafeStatements.init({ db: () => window.sb, staff: () => currentStaff, breakdown: getRecordPaymentBreakdown, cafeName: () => cafeSettings?.cafe_name || "ChillPill Gaming Cafe", toast: showToast });
-    window.CafeLoyalty.init({ db: () => window.sb, staff: () => currentStaff, clearDiscount: () => setCheckoutDiscountMode("amount"), recalcNewSession: calculateAmount, rerender: () => { const r = records.find(r => r.id === document.getElementById("checkout-modal").dataset.recordId); if (r) renderCheckoutBreakdown(r); } });
+    window.CafeLoyalty.init({ db: () => window.sb, staff: () => currentStaff, toast: showToast, clearDiscount: () => setCheckoutDiscountMode("amount"), recalcNewSession: calculateAmount, rerender: () => { const r = records.find(r => r.id === document.getElementById("checkout-modal").dataset.recordId); if (r) renderCheckoutBreakdown(r); } });
     document.getElementById("overview-loyalty-btn")?.addEventListener("click", () => switchPage("page-loyalty"));
     initCheckoutModal();
     initPauseModal();
@@ -9857,6 +9934,7 @@
       if (!sdkReady) return showToast("Supabase isn't connected.");
       const { error } = await window.sb.from("settings").update({ default_rate: rate, updated_at: new Date().toISOString() }).eq("id", 1);
       showToast(error ? "Could not save the default rate." : "Default hourly rate saved.");
+      if (!error) fetchSettings();
     });
 
     document.getElementById("menu-form").addEventListener("submit", async (event) => {
@@ -9881,6 +9959,7 @@
         const supInput = document.getElementById("menu-supplier");
         if (supInput) supInput.value = "chillpill";
         showToast("Menu item added.");
+        fetchMenu();
       }
     });
 
@@ -10245,7 +10324,7 @@ Here is the menu image:`;
       const el = document.getElementById("content-message");
       el.textContent = error ? "Could not save: " + error.message : "Saved — the public website now reflects these changes.";
       el.className = "mt-3 text-sm min-h-5 " + (error ? "text-red-300" : "text-[#d8ff45]");
-      if (!error) showToast("Cafe content updated.");
+      if (!error) { showToast("Cafe content updated."); fetchSettings(); }
     });
 
     document.getElementById("staff-form").addEventListener("submit", async (event) => {
@@ -10268,6 +10347,7 @@ Here is the menu image:`;
         msgEl.textContent = `Account created. Share the username "${username}" and the password you entered with them directly.`;
         msgEl.className = "text-sm min-h-5 text-[#d8ff45]";
         showToast("Staff account created.");
+        fetchStaff();
       }
     });
 
@@ -10545,10 +10625,15 @@ Here is the menu image:`;
 
       const foodOnly = !!document.getElementById("ns-is-food-only")?.checked;
       const station = foodOnly ? "Counter / Cafe" : document.getElementById("station-name").value.trim();
-      const customer = document.getElementById("customer-name").value.trim() || (foodOnly ? "Walk-in Customer" : "");
+      const nsUsername = (!foodOnly && window.CafeLoyalty?.newSessionUsername) ? window.CafeLoyalty.newSessionUsername() : "";
+      let customer = document.getElementById("customer-name").value.trim();
       const phone = document.getElementById("customer-phone").value.trim() || (foodOnly ? "—" : "");
+      if (foodOnly && !customer) customer = "Walk-in Customer";
+      if (!foodOnly && !customer && phone) customer = phone;
+      if (!foodOnly && !customer && nsUsername) customer = "@" + nsUsername;
       if (foodOnly && !collectFrItems("food-order-list").length) return showMessage("Add at least one food or drink item.", true);
-      if (!station || !customer || !phone) return showMessage("Select a cabin on the map and enter the customer name and phone number.", true);
+      if (!station) return showMessage("Select a cabin on the map.", true);
+      if (!foodOnly && !customer && !phone && !nsUsername) return showMessage("Enter at least a customer name, phone number, or unique username.", true);
 
       // Re-check fresh at submit time, not just relying on the live UI
       // state — a station can't run two overlapping sessions at once.
@@ -10591,16 +10676,17 @@ Here is the menu image:`;
       }
       const nsLoyaltyMark = (!foodOnly && !isInternal) ? window.CafeLoyalty?.newSessionMark?.() : null;
       if (nsLoyaltyMark) {
-        if (!window.CafeLoyalty?.normalizePhone?.(phone)) {
+        const nsKey = window.CafeLoyalty?.loyaltyKey?.(phone, customer, nsLoyaltyMark.username);
+        if (!nsKey) {
           button.disabled = false;
           button.classList.remove("opacity-60");
-          return showMessage("Enter a valid customer phone number (7+ digits) to record the loyalty reward.", true);
+          return showMessage("Enter a customer name, unique username, or valid phone number to record the loyalty reward.", true);
         }
         if (window.CafeLoyalty.stripTag) sessionNotes = window.CafeLoyalty.stripTag(sessionNotes);
         sessionNotes = [sessionNotes, window.CafeLoyalty.formatTag(nsLoyaltyMark)].filter(Boolean).join(" ");
       }
 
-      const { error } = await window.sb.from("sessions").insert({
+      const insertPayload = {
         type: status === "Booked" ? "Booked" : "Walk-in",
         station_name: station,
 
@@ -10618,8 +10704,15 @@ Here is the menu image:`;
         notified_5min: false,
         staff_id: currentStaff ? currentStaff.id : null,
         staff_name: currentStaff ? currentStaff.name : null,
-        extra_stations: extraStations
-      });
+        extra_stations: extraStations,
+        loyalty_username: (!foodOnly && !isInternal && nsUsername) ? nsUsername : null
+      };
+      let { error } = await window.sb.from("sessions").insert(insertPayload);
+      if (error && (error.message?.includes("loyalty_username") || error.code === "PGRST204")) {
+        delete insertPayload.loyalty_username;
+        const retry = await window.sb.from("sessions").insert(insertPayload);
+        error = retry.error;
+      }
 
       button.disabled = false;
       button.classList.remove("opacity-60");
@@ -10628,7 +10721,7 @@ Here is the menu image:`;
         if (pendingWaitingId) {
           const waitingId = pendingWaitingId;
           pendingWaitingId = null;
-          if (!foodOnly) await window.sb.from("waiting_list").update({ status: "Seated" }).eq("id", waitingId);
+          if (!foodOnly) { await window.sb.from("waiting_list").update({ status: "Seated" }).eq("id", waitingId); fetchWaitingList(); }
         }
         event.target.reset();
         document.getElementById("station-name").value="";
@@ -10696,6 +10789,7 @@ Here is the menu image:`;
         msgEl.textContent = `${name} added to the waiting list.`;
         msgEl.className = "text-sm min-h-5 text-[#d8ff45]";
         showToast(`${name} added to the waiting list.`);
+        fetchWaitingList();
       }
     });
 
@@ -10729,6 +10823,7 @@ Here is the menu image:`;
                 document.getElementById("station-form-type").value = "PS5";
                 document.getElementById("station-form-rate").value = 300;
                 showToast(`"${name}" reactivated.`);
+                fetchStations();
               }
             }
           } else if (existing && existing.active) {
@@ -10744,6 +10839,7 @@ Here is the menu image:`;
         document.getElementById("station-form-type").value = "PS5";
         document.getElementById("station-form-rate").value = 300;
         showToast("Station added.");
+        fetchStations();
       }
     });
 
@@ -10758,6 +10854,7 @@ Here is the menu image:`;
       else {
         event.target.reset();
         showToast("Table added.");
+        fetchTables();
       }
     });
 
@@ -10898,6 +10995,14 @@ Here is the menu image:`;
     }
 
     setConnectionStatus(false, "Connecting…");
+    // Subscribe to realtime immediately so updates made during initial fetch are never missed.
+    try {
+      subscribeRealtime();
+    } catch (e) {
+      console.warn("[ChillPill] Realtime subscribe warning:", e);
+    }
+    bindFreshnessListeners();
+
     const connectionTimeout = setTimeout(() => {
       if (!sdkReady) {
         sdkReady = true;
@@ -10912,11 +11017,8 @@ Here is the menu image:`;
       .finally(() => {
         clearTimeout(connectionTimeout);
         sdkReady = true;
-        setConnectionStatus(true, "Connected");
-        try {
-          subscribeRealtime();
-        } catch (e) {
-          console.warn("[ChillPill] Realtime subscribe warning:", e);
+        if (document.getElementById("connection-label").textContent === "Connecting…") {
+          setConnectionStatus(true, "Connected");
         }
       });
   }
