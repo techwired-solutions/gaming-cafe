@@ -903,15 +903,31 @@
     /* ---- Thermal Receipt Print Styles (58mm / 80mm roll) ---- */
     #thermal-receipt-area { display: none; }
     @media print {
-      body * { visibility: hidden !important; }
-      #thermal-receipt-area, #thermal-receipt-area * { visibility: visible !important; }
+      @page {
+        size: 80mm auto;
+        margin: 2mm;
+      }
+      html, body {
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        background-image: none !important;
+        color: #000 !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      /* Remove all other page content (records, overview, sidebar, modals) from layout flow to prevent blank pages */
+      body > *:not(#thermal-receipt-area) {
+        display: none !important;
+      }
       #thermal-receipt-area {
         display: block !important;
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 80mm !important;
-        max-width: 100% !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 80mm !important;
         margin: 0 auto !important;
         padding: 4mm 2mm !important;
         color: #000 !important;
@@ -919,10 +935,10 @@
         font-family: "Space Mono", monospace, Courier, monospace !important;
         font-size: 11px !important;
         line-height: 1.35 !important;
+        box-sizing: border-box !important;
       }
-      @page {
-        size: 80mm auto;
-        margin: 2mm;
+      #thermal-receipt-area, #thermal-receipt-area * {
+        visibility: visible !important;
       }
     }
   </style>
