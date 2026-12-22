@@ -5,7 +5,7 @@
  const money=n=>'रु '+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  const duration=n=>`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;
  const TAG_RE=/\[Loyalty Reward:\s*([^\]]*)\]/gi;
- const sourceLabel=s=>s==='physical_card'?'Physical card':'Digital';
+ const sourceLabel=s=>s==='prior_physical_card'?'Physical card (prior)':s==='physical_card'?'Physical card':'Digital';
  const GENERIC_NAMES=new Set(['','-','—','–','n/a','na','none','nil','null','internal','internal sale','owner','owner use','staff','walk-in','walk in','walk-in customer','counter','counter sale','unknown','guest','customer','cash','cash sale']);
  const FILTER_LABELS={all:'All customers',stamps:'With stamps',available:'Free hours available',redeemed:'Has redeemed',no_phone:'No phone number',no_name:'Phone only (no name)'};
  function slugify(raw){return String(raw||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
@@ -23,7 +23,7 @@
  function hasRedeemedTag(notes){return /\[Loyalty Redeemed:\s*([^\]]*)\]/i.test(String(notes||''));}
  function estimateCredit(minutes,rate){const m=Math.min(60,Math.max(0,Number(minutes)||0)),r=Math.max(0,Number(rate)||0);return m>0&&r>0?Math.round(m/60*r):0;}
  function profileFor(key){return profiles.find(p=>p.loyalty_key===key)||null;}
- function balance(keyOrPhone){const key=normalizeKey(keyOrPhone)||String(keyOrPhone||'').trim();const own=visits.filter(v=>v.phone===key),carried=window.CafeArchive?.carry().find(c=>c.phone===key),active=rewards.filter(r=>r.phone===key&&!r.voided_at),digitalSpent=active.filter(r=>(r.source||'digital')!=='physical_card').length,physicalSpent=active.filter(r=>r.source==='physical_card').length,spent=active.length,stamps=own.reduce((n,v)=>n+v.stamps,0)+Number(carried?.stamps||0),prof=profileFor(key);return {phone:key,key,profile:prof,own,carried,spent,digitalSpent,physicalSpent,stamps,available:Math.max(0,Math.floor(stamps/10)-digitalSpent),progress:Math.max(0,stamps-digitalSpent*10)%10,deficit:Math.max(0,digitalSpent*10-stamps)};}
+ function balance(keyOrPhone){const key=normalizeKey(keyOrPhone)||String(keyOrPhone||'').trim();const own=visits.filter(v=>v.phone===key),carried=window.CafeArchive?.carry().find(c=>c.phone===key),active=rewards.filter(r=>r.phone===key&&!r.voided_at),digitalSpent=active.filter(r=>(r.source||'digital')!=='physical_card').length,physicalSpent=active.filter(r=>r.source==='physical_card'||r.source==='prior_physical_card').length,priorPhysicalSpent=active.filter(r=>r.source==='prior_physical_card').length,spent=active.length,stamps=own.reduce((n,v)=>n+v.stamps,0)+Number(carried?.stamps||0),prof=profileFor(key);return {phone:key,key,profile:prof,own,carried,spent,digitalSpent,physicalSpent,priorPhysicalSpent,stamps,available:Math.max(0,Math.floor(stamps/10)-digitalSpent),progress:Math.max(0,stamps-digitalSpent*10)%10,deficit:Math.max(0,digitalSpent*10-stamps)};}
  function choiceCredit(c,source){if(!c)return 0;return source==='physical_card'?Number(c.booked_credit??c.credit??0):Number(c.credit??0);}
  function choiceMinutes(c,source){if(!c)return 0;return Math.floor(source==='physical_card'?Number(c.booked_minutes??c.minutes??0):Number(c.minutes??0));}
  function currentSource(){const el=$('checkout-loyalty-source');return el&&el.value==='physical_card'?'physical_card':'digital';}
@@ -87,8 +87,10 @@
   });
   const rows=filtered.map(c=>{
    const history=c.ordered.map(v=>`<tr><td>${v.start_time||v.visited_at?esc(new Date(v.start_time||v.visited_at).toLocaleString('en-GB',{timeZone:'Asia/Kathmandu'})):'Not recorded'}</td><td>${v.end_time?esc(new Date(v.end_time).toLocaleString('en-GB',{timeZone:'Asia/Kathmandu'})):'Not recorded'}</td><td>${duration(v.played_seconds)}${v.historical?' <small class="inv-muted block mt-1">Historical</small>':''}</td><td>${v.stamps}</td></tr>`).join('');
-   const used=rewards.filter(r=>r.phone===c.key).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(r=>{const isPhys=r.source==='physical_card';const badge=isPhys?'<span class="inv-badge inv-badge-low">Physical card</span>':'<span class="inv-badge">Digital</span>';const notePart=r.note?` · <em>${esc(r.note)}</em>`:'';return `<li>${esc(new Date(r.created_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kathmandu'}))} · ${esc(r.station_name)} · ${money(r.discount)} · ${badge} · ${r.voided_at?'Reversed':'Redeemed'} · ${esc(r.staff_name)}${notePart}</li>`;}).join('');
-   const spentBreakdown=c.physicalSpent>0?` (${c.digitalSpent} digital, ${c.physicalSpent} physical card)`:'';
+   const used=rewards.filter(r=>r.phone===c.key).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(r=>{const isPrior=r.source==='prior_physical_card',isPhys=r.source==='physical_card'||isPrior;const badge=isPrior?'<span class="inv-badge inv-badge-low">Physical card (prior)</span>':isPhys?'<span class="inv-badge inv-badge-low">Physical card</span>':'<span class="inv-badge">Digital</span>';const amtText=Number(r.discount)>0?money(r.discount):'Prior redemption';const notePart=r.note?` · <em>${esc(r.note)}</em>`:'';const undoBtn=(isPrior&&!r.session_id&&!r.voided_at)?` <button type="button" class="inv-button ml-2" style="padding:.12rem .45rem;font-size:.68rem;" data-loyalty-void="${esc(r.id)}">Undo</button>`:'';return `<li class="flex flex-wrap items-center gap-1">${esc(new Date(r.created_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kathmandu'}))} · ${esc(r.station_name)} · ${amtText} · ${badge} · ${r.voided_at?'Reversed':'Redeemed'} · ${esc(r.staff_name)}${notePart}${undoBtn}</li>`;}).join('');
+   const spentDigitalOnly=Math.max(0,c.digitalSpent-c.priorPhysicalSpent);
+   const spentParts=[];if(spentDigitalOnly>0)spentParts.push(`${spentDigitalOnly} digital`);if(c.physicalSpent>0)spentParts.push(`${c.physicalSpent} physical card${c.priorPhysicalSpent>0?` (${c.priorPhysicalSpent} prior)`:''}`);
+   const spentBreakdown=spentParts.length>0&&c.physicalSpent>0?` (${spentParts.join(', ')})`:'';
    const badges=[
     c.username?`<span class="inv-badge">@${esc(c.username)}</span>`:'',
     !c.hasPhone?`<span class="inv-badge inv-badge-low">No phone</span>`:'',
@@ -96,7 +98,8 @@
     c.available>0?`<span class="inv-badge" style="color:#047857;background:rgba(16,185,129,.15)">${c.available} free hr</span>`:''
    ].filter(Boolean).join(' ');
    const contactPart=c.hasPhone?esc(c.rawPhone):(c.username?`@${esc(c.username)}`:'Name only');
-   return `<details class="inv-surface rounded-xl p-4 mb-3"><summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong>${esc(c.displayName)}</strong> · ${contactPart} ${badges}<span class="block inv-muted text-sm">${duration(c.playedSeconds)} played · ${c.stamps} lifetime stamps · ${c.progress}/10 toward next reward · ${c.available} free hour(s) available</span></div></summary><div class="mt-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><p class="text-sm">${c.spent} reward(s) redeemed${spentBreakdown}${c.deficit?` · ${c.deficit} stamps to recover after corrected visits`:''}</p><button type="button" class="inv-button" data-loyalty-edit="${esc(c.key)}">Edit details</button></div>${c.carried?`<p class="inv-muted text-sm mb-2">Archived visits: ${Number(c.carried.visits)} · ${Number(c.carried.stamps)} stamps retained · ${duration(Number(c.carried.played_seconds))}. Visit details are in the downloaded archives.</p>`:''}<div class="overflow-x-auto"><table class="inv-table loyalty-visit-table w-full text-sm"><colgroup><col style="width:32%"><col style="width:32%"><col style="width:24%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Start time (Nepal)</th><th scope="col">End time (Nepal)</th><th scope="col">Playing time</th><th scope="col">Stamps</th></tr></thead><tbody>${history||(c.carried?'<tr><td colspan="4">Visit details are in your downloaded archives.</td></tr>':'<tr><td colspan="4">No eligible visits</td></tr>')}</tbody></table></div>${used?`<p class="font-semibold mt-3">Reward history</p><ul class="text-sm inv-muted space-y-1 mt-1">${used}</ul>`:''}</div></details>`;
+   const markBtn=c.available>0?`<button type="button" class="inv-button inv-primary" data-loyalty-mark-redeemed="${esc(c.key)}">Mark redeemed</button>`:'';
+   return `<details class="inv-surface rounded-xl p-4 mb-3"><summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong>${esc(c.displayName)}</strong> · ${contactPart} ${badges}<span class="block inv-muted text-sm">${duration(c.playedSeconds)} played · ${c.stamps} lifetime stamps · ${c.progress}/10 toward next reward · ${c.available} free hour(s) available</span></div></summary><div class="mt-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><p class="text-sm">${c.spent} reward(s) redeemed${spentBreakdown}${c.deficit?` · ${c.deficit} stamps to recover after corrected visits`:''}</p><div class="flex flex-wrap items-center gap-2">${markBtn}<button type="button" class="inv-button" data-loyalty-edit="${esc(c.key)}">Edit details</button></div></div>${c.carried?`<p class="inv-muted text-sm mb-2">Archived visits: ${Number(c.carried.visits)} · ${Number(c.carried.stamps)} stamps retained · ${duration(Number(c.carried.played_seconds))}. Visit details are in the downloaded archives.</p>`:''}<div class="overflow-x-auto"><table class="inv-table loyalty-visit-table w-full text-sm"><colgroup><col style="width:32%"><col style="width:32%"><col style="width:24%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Start time (Nepal)</th><th scope="col">End time (Nepal)</th><th scope="col">Playing time</th><th scope="col">Stamps</th></tr></thead><tbody>${history||(c.carried?'<tr><td colspan="4">Visit details are in your downloaded archives.</td></tr>':'<tr><td colspan="4">No eligible visits</td></tr>')}</tbody></table></div>${used?`<p class="font-semibold mt-3">Reward history</p><ul class="text-sm inv-muted space-y-1 mt-1">${used}</ul>`:''}</div></details>`;
   }).join('');
   if($('loyalty-customers'))$('loyalty-customers').textContent=allCustomers.length;
   if($('loyalty-stamps'))$('loyalty-stamps').textContent=totalStamps;
@@ -322,16 +325,85 @@
    editingBusy=false;$('loyalty-edit-save').disabled=false;
   }
  }
+ function openMarkRedeemed(key){
+  const rec=customerRecords().find(c=>c.key===key);if(!rec||!$('loyalty-redeem-modal'))return;
+  if(rec.available<1){env?.toast?.('No available free-hour rewards to mark as redeemed.');return;}
+  $('loyalty-redeem-key').value=rec.key;
+  const contact=rec.hasPhone?rec.rawPhone:(rec.username?'@'+rec.username:'Name only');
+  $('loyalty-redeem-summary').textContent=`${rec.displayName} · ${contact} — ${rec.available} free hour(s) available (${rec.stamps} lifetime stamps)`;
+  const countEl=$('loyalty-redeem-count');
+  countEl.value='1';countEl.min='1';countEl.max=String(rec.available);
+  $('loyalty-redeem-note').value='';
+  $('loyalty-redeem-discount').value='0';
+  $('loyalty-redeem-message').textContent='';
+  $('loyalty-redeem-modal').classList.add('show');
+  $('loyalty-redeem-note').focus();
+ }
+ function closeMarkRedeemed(){
+  if(editingBusy)return;
+  $('loyalty-redeem-modal')?.classList.remove('show');
+ }
+ async function saveMarkRedeemed(event){
+  event.preventDefault();
+  if(editingBusy||!env?.db()||!env?.staff())return;
+  const key=$('loyalty-redeem-key').value.trim();
+  const count=Math.floor(Number($('loyalty-redeem-count').value)||0);
+  const note=$('loyalty-redeem-note').value.trim();
+  const discount=Math.max(0,Number($('loyalty-redeem-discount').value)||0);
+  const msg=$('loyalty-redeem-message');
+  const rec=customerRecords().find(c=>c.key===key);
+  if(!rec||count<1){msg.textContent='Enter at least 1 free hour to mark as redeemed.';return;}
+  if(count>rec.available){msg.textContent=`Only ${rec.available} free hour(s) available for this customer.`;return;}
+  editingBusy=true;$('loyalty-redeem-save').disabled=true;msg.textContent='';
+  try{
+   const {error}=await env.db().rpc('loyalty_mark_redeemed',{
+    p_staff_id:env.staff().id,p_loyalty_key:key,p_count:count,p_note:note||null,p_discount:discount
+   });
+   if(error)throw error;
+   $('loyalty-redeem-modal').classList.remove('show');
+   await load();
+   env.toast?.(`Marked ${count} free hour(s) as redeemed via physical card.`);
+  }catch(error){
+   msg.textContent=['PGRST202','42883'].includes(error.code)?'Run supabase/migrations/20261222_loyalty_prior_physical_redeem.sql in Supabase SQL Editor first, then refresh.':error.message;
+  }finally{
+   editingBusy=false;$('loyalty-redeem-save').disabled=false;
+  }
+ }
+ async function voidManualReward(rewardId){
+  if(editingBusy||!env?.db()||!env?.staff()||!rewardId)return;
+  if(typeof confirm==='function'&&!confirm('Reverse this prior physical-card redemption? The free hour will become available again.'))return;
+  editingBusy=true;
+  try{
+   const {error}=await env.db().rpc('loyalty_void_manual_reward',{p_staff_id:env.staff().id,p_reward_id:rewardId});
+   if(error)throw error;
+   await load();
+   env.toast?.('Prior physical-card redemption reversed.');
+  }catch(error){
+   env.toast?.(['PGRST202','42883'].includes(error.code)?'Run supabase/migrations/20261222_loyalty_prior_physical_redeem.sql in Supabase SQL Editor first.':('Could not reverse: '+error.message));
+  }finally{
+   editingBusy=false;
+  }
+ }
  function init(context){
   env=context;
   $('loyalty-search')?.addEventListener('input',render);
   $('loyalty-refresh')?.addEventListener('click',load);
   $('loyalty-kpis')?.addEventListener('click',e=>{const card=e.target.closest('[data-loyalty-kpi]');if(card)setFilter(card.dataset.loyaltyKpi);});
   document.querySelectorAll('[data-loyalty-chip]').forEach(chip=>chip.addEventListener('click',()=>{activeFilter=chip.dataset.loyaltyChip;render();}));
-  $('loyalty-list')?.addEventListener('click',e=>{const btn=e.target.closest('[data-loyalty-edit]');if(btn){e.preventDefault();openEditCustomer(btn.dataset.loyaltyEdit);}});
+  $('loyalty-list')?.addEventListener('click',e=>{
+   const markBtn=e.target.closest('[data-loyalty-mark-redeemed]');
+   if(markBtn){e.preventDefault();openMarkRedeemed(markBtn.dataset.loyaltyMarkRedeemed);return;}
+   const voidBtn=e.target.closest('[data-loyalty-void]');
+   if(voidBtn){e.preventDefault();voidManualReward(voidBtn.dataset.loyaltyVoid);return;}
+   const btn=e.target.closest('[data-loyalty-edit]');
+   if(btn){e.preventDefault();openEditCustomer(btn.dataset.loyaltyEdit);}
+  });
   $('loyalty-edit-form')?.addEventListener('submit',saveEditCustomer);
   $('loyalty-edit-cancel')?.addEventListener('click',closeEditCustomer);
   $('loyalty-edit-modal')?.addEventListener('click',e=>{if(e.target===$('loyalty-edit-modal'))closeEditCustomer();});
+  $('loyalty-redeem-form')?.addEventListener('submit',saveMarkRedeemed);
+  $('loyalty-redeem-cancel')?.addEventListener('click',closeMarkRedeemed);
+  $('loyalty-redeem-modal')?.addEventListener('click',e=>{if(e.target===$('loyalty-redeem-modal'))closeMarkRedeemed();});
   const srcEl=$('checkout-loyalty-source'),selEl=$('checkout-loyalty-choice'),noteEl=$('checkout-loyalty-note'),applyEl=$('checkout-loyalty-apply');
   if(srcEl)srcEl.addEventListener('change',()=>{if(selected)return;const s=currentSource();populateCheckoutChoices(s);if(applyEl){applyEl.textContent=applyButtonLabel(s);const can=quote&&quote.choices.some(c=>choiceCredit(c,s)>0)&&(s==='physical_card'||quote.available>0);applyEl.hidden=!can;}if(noteEl)noteEl.hidden=s!=='physical_card';});
   if(noteEl)noteEl.addEventListener('input',()=>{if(selected)selected.note=currentNote();});
@@ -366,5 +438,5 @@
   if(editApply)editApply.addEventListener('change',()=>{const k=loyaltyKey(editPhone?.value||'',editName?.value||'',editUser?.value||'');if(editApply.checked&&editSource){const bal=k?balance(k):null;if(!bal||bal.available<1)editSource.value='physical_card';}syncEdit();});
   if(editSource)editSource.addEventListener('change',syncEdit);
  }
- window.CafeLoyalty={render,init,load,open,reset,credit,checkout,selected:()=>selected,balance,normalizePhone,normalizeKey,slugify,cleanName,loyaltyKey,setFilter,getFilter:()=>activeFilter,parseTag,stripTag,formatTag,formatRedeemedTag,hasRedeemedTag,estimateCredit,syncNewSession,newSessionMark,newSessionUsername,resetNewSession,openEdit,syncEdit,editMark,editUsername,openEditCustomer,closeEditCustomer,customerRecords};
+ window.CafeLoyalty={render,init,load,open,reset,credit,checkout,selected:()=>selected,balance,normalizePhone,normalizeKey,slugify,cleanName,loyaltyKey,setFilter,getFilter:()=>activeFilter,parseTag,stripTag,formatTag,formatRedeemedTag,hasRedeemedTag,estimateCredit,syncNewSession,newSessionMark,newSessionUsername,resetNewSession,openEdit,syncEdit,editMark,editUsername,openEditCustomer,closeEditCustomer,openMarkRedeemed,closeMarkRedeemed,voidManualReward,customerRecords};
 })();

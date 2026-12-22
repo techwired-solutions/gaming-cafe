@@ -4,10 +4,14 @@ const buttons=[node('discount-percent'),node('discount-amount')],chipEls=[];let 
 const visits=[
  {session_id:'visit',phone:'9800000000',customer_name:'<Customer>',played_seconds:3600,stamps:1,visited_at:'2026-10-26T10:00:00+05:45',historical:true},
  {session_id:'visit-ready',phone:'9833333333',customer_name:'',played_seconds:36000,stamps:10,visited_at:'2026-12-19T12:00:00+05:45',historical:false},
+ {session_id:'visit-prior',phone:'9844444444',customer_name:'Sita',played_seconds:36000,stamps:10,visited_at:'2026-12-18T12:00:00+05:45',historical:true},
  {session_id:'visit-name-only',phone:'name:rohan',customer_name:'Rohan',played_seconds:7200,stamps:2,visited_at:'2026-12-19T14:00:00+05:45',historical:false},
  {session_id:'visit-user-only',phone:'user:rohan-2',customer_name:'Rohan',played_seconds:3600,stamps:1,visited_at:'2026-12-20T10:00:00+05:45',historical:false}
 ];
-const rewards=[{id:'phys1',phone:'9811111111',station_name:'PS5 - Station 1',discount:300,staff_name:'Admin',source:'physical_card',note:'Card #7',created_at:'2026-12-19T10:00:00+05:45',voided_at:null}];
+const rewards=[
+ {id:'phys1',phone:'9811111111',station_name:'PS5 - Station 1',discount:300,staff_name:'Admin',source:'physical_card',note:'Card #7',created_at:'2026-12-19T10:00:00+05:45',voided_at:null},
+ {id:'prior1',phone:'9844444444',session_id:null,station_name:'Physical card (prior)',discount:0,staff_name:'Admin',source:'prior_physical_card',note:'Used before old records added',created_at:'2026-12-22T10:00:00+05:45',voided_at:null}
+];
 const profiles=[{loyalty_key:'user:rohan-2',display_name:'Rohan',phone_number:'',username:'rohan-2'}];
 const quote={phone:'9800000000',loyalty_key:'9800000000',has_phone:true,available:1,progress:2,session_seconds:5400,physical_redeemed:0,choices:[{name:'Station 1',credit:100,minutes:60,booked_credit:100,booked_minutes:60},{name:'Simulator',credit:200,minutes:60,booked_credit:200,booked_minutes:60}]};
 const physQuote={phone:'9811111111',loyalty_key:'9811111111',has_phone:true,available:0,progress:0,session_seconds:120,physical_redeemed:1,choices:[{name:'PS5 - Station 1',credit:10,minutes:2,booked_credit:300,booked_minutes:60}]};
@@ -17,16 +21,27 @@ const context={window:{},document:{getElementById:node,querySelectorAll:sel=>sel
 const db={from(table){return {select(){return this},order(){return this},range:async()=>({data:table==='loyalty_visits'?visits:table==='loyalty_rewards'?rewards:table==='loyalty_profiles'?profiles:[],error:null})};},async rpc(name,args){calls.push({name,args});if(name==='loyalty_quote'){if(pending){const task=pending;pending=null;return task;}return {data:nextQuote,error:null};}if(rpcError){const err=rpcError;rpcError=null;return {error:err};}return fail?{error:Error('Concurrent reward spent')}:{data:{id:args.p_session_id,status:'Completed'},error:null};}};
 context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toasts.push(m),clearDiscount(){cleared++;},recalcNewSession(){nsRecalcs++;},rerender(){rerenders++;}});
 (async()=>{const loyalty=context.window.CafeLoyalty;await loyalty.load();
- assert.equal(node('loyalty-customers').textContent,5,'Lists digital, phone-only, name-only, @username, and physical-card customers');
- assert.equal(node('loyalty-redeemed').textContent,'1 (1 card)');
+ assert.equal(node('loyalty-customers').textContent,6,'Lists digital, phone-only, name-only, @username, prior-redeemed, and physical-card customers');
+ assert.equal(node('loyalty-redeemed').textContent,'2 (2 card)');
  assert.equal(node('loyalty-ready').textContent,1);
  assert.ok(node('loyalty-list').innerHTML.includes('&lt;Customer&gt;'));
  assert.ok(node('loyalty-list').innerHTML.includes('Historical'));
  assert.ok(node('loyalty-list').innerHTML.includes('Physical card'));
+ assert.ok(node('loyalty-list').innerHTML.includes('Physical card (prior)'));
+ assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-mark-redeemed="9833333333"'));
+ assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-void="prior1"'));
  assert.ok(node('loyalty-list').innerHTML.includes('Card #7'));
  assert.ok(node('loyalty-list').innerHTML.includes('No phone'));
  assert.ok(node('loyalty-list').innerHTML.includes('@rohan-2'));
  assert.ok(node('loyalty-list').innerHTML.includes('No name'));
+
+ // Prior physical card redemption deducts from available free hours while live physical_card does not
+ const priorBal=loyalty.balance('9844444444');
+ assert.equal(priorBal.available,0,'Prior physical card marks the available free hour as redeemed');
+ assert.equal(priorBal.priorPhysicalSpent,1);
+ assert.equal(priorBal.physicalSpent,1);
+ assert.equal(priorBal.digitalSpent,1);
+ assert.equal(priorBal.deficit,0);
 
  // Clickable KPI / filter chips
  loyalty.setFilter('available');
@@ -82,6 +97,21 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.equal(calls.at(-1).args.p_old_key,'name:rohan');
  assert.equal(calls.at(-1).args.p_phone,'9855555555');
  assert.equal(calls.at(-1).args.p_username,'rohan-main');
+
+ // Mark available free hour as redeemed via prior physical card
+ loyalty.openMarkRedeemed('9833333333');
+ assert.equal(node('loyalty-redeem-count').max,'1');
+ node('loyalty-redeem-note').value='Card #21';
+ node('loyalty-redeem-discount').value='0';
+ await node('loyalty-redeem-form').handlers.submit({preventDefault(){}});
+ assert.equal(calls.at(-1).name,'loyalty_mark_redeemed');
+ assert.equal(calls.at(-1).args.p_loyalty_key,'9833333333');
+ assert.equal(calls.at(-1).args.p_count,1);
+ assert.equal(calls.at(-1).args.p_note,'Card #21');
+ assert.equal(calls.at(-1).args.p_discount,0);
+ await loyalty.voidManualReward('prior1');
+ assert.equal(calls.at(-1).name,'loyalty_void_manual_reward');
+ assert.equal(calls.at(-1).args.p_reward_id,'prior1');
 
  // Checkout works for name-only customer with physical card
  nextQuote=nameQuote;
@@ -142,5 +172,6 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261219_loyalty_physical_card.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261220_loyalty_name_profiles.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_sessions_payment_columns.sql','utf8').trim()));
+ assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_loyalty_prior_physical_redeem.sql','utf8').trim()));
  console.log('Passed: clickable loyalty KPI/filter chips, name-only/phone-only/username profiles, duplicate disambiguation, physical stamp cards, edit/merge RPC, new-session/edit markdowns, auto-apply checkout, food-protection cap, and migration parity.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
