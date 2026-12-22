@@ -7,6 +7,31 @@
   <link rel="icon" type="image/png" href="assets/images/logo.png?v=20261220_01">
   <link rel="shortcut icon" href="assets/images/logo.png?v=20261220_01">
   <script src="assets/js/theme.js"></script>
+  <script>
+    (function() {
+      try {
+        var raw = sessionStorage.getItem('chillpill_staff');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.id && parsed.role) {
+            document.documentElement.classList.add('is-resuming');
+            window.__chillpillResumeTimer = setTimeout(function() {
+              if (!window.__chillpillBooted) {
+                var txt = document.getElementById('resume-overlay-text');
+                var act = document.getElementById('resume-overlay-actions');
+                if (txt) { txt.textContent = 'Taking longer than expected to start.'; txt.style.animation = 'none'; }
+                if (act) act.classList.remove('hidden');
+              }
+            }, 8000);
+          }
+        }
+      } catch (e) {
+        try { sessionStorage.removeItem('chillpill_staff'); } catch (_) {}
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <link rel="stylesheet" href="assets/css/cafe-floor-plan.css?v=20261118_01">
   <script src="https://cdn.tailwindcss.com/3.4.17" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" defer></script>
@@ -158,20 +183,58 @@
     @keyframes pulse { 50% { opacity: .35; transform: scale(.75); } }
     @keyframes flashRed { 0%,100% { box-shadow: 0 0 0 0 rgba(255,104,117,0); } 50% { box-shadow: 0 0 0 6px rgba(255,104,117,.25); } }
     .flash-alert { animation: flashRed 1.2s ease-in-out 3; }
+    .hidden { display: none !important; }
     #lock-screen {
       position: fixed; inset: 0; z-index: 100; background: var(--ink); transition: background .3s ease;
       display: flex; align-items: center; justify-content: center;
       overflow-y: auto; padding: 1.5rem 1rem;
       min-height: 100vh; min-height: 100dvh;
     }
-    /* Hide lock screen instantly when a session token exists — prevents flash-of-login on refresh */
-    #lock-screen.resuming { opacity: 0; pointer-events: none; }
+    /* Hide lock screen on frame 0 when a session token exists — prevents flash-of-login on refresh */
+    #lock-screen.resuming, html.is-resuming #lock-screen { display: none !important; }
     #resume-overlay {
       position: fixed; inset: 0; z-index: 99; background: var(--ink);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: .9rem;
+      text-align: center; padding: 1.5rem;
     }
-    #resume-overlay.hidden { display: none; }
-    #lock-form { margin: auto; }
+    html.is-resuming #resume-overlay { display: flex !important; }
+    #resume-overlay.hidden { display: none !important; }
+    #resume-overlay .splash-logo-wrap, #lock-screen .login-logo-wrap {
+      width: 56px; height: 56px; border-radius: 16px; background: #d8ff45; padding: 6px;
+      display: grid; place-items: center; border: 1px solid rgba(216,255,69,.75);
+      box-shadow: 0 8px 24px rgba(0,0,0,.18); flex-shrink: 0;
+    }
+    #resume-overlay .splash-logo-wrap img, #lock-screen .login-logo-wrap img {
+      width: 100%; height: 100%; object-fit: contain; display: block;
+    }
+    #lock-screen .login-logo-wrap { margin-bottom: 1rem; }
+    #resume-overlay .splash-text {
+      margin: 0; font-size: .875rem; font-weight: 600; color: var(--text-muted);
+      font-family: "Space Mono", monospace; animation: pulse 1.5s ease-in-out infinite;
+    }
+    #resume-overlay .splash-spinner {
+      width: 22px; height: 22px; border-radius: 999px;
+      border: 2.5px solid var(--line); border-top-color: var(--acid);
+      animation: chillSpin .75s linear infinite;
+    }
+    #resume-overlay .splash-actions {
+      display: flex; gap: .5rem; margin-top: .25rem;
+    }
+    #resume-overlay .splash-btn {
+      padding: .5rem .9rem; border-radius: .65rem; font-size: .75rem; font-weight: 700;
+      border: 1px solid var(--line); background: var(--panel-soft); color: var(--text-primary);
+      cursor: pointer; font-family: inherit;
+    }
+    #resume-overlay .splash-btn-primary {
+      background: #d8ff45; color: #10141e; border-color: #d8ff45;
+    }
+    @keyframes chillSpin { to { transform: rotate(360deg); } }
+    #lock-form { margin: auto; width: 100%; max-width: 24rem; border-radius: 1rem; padding: 2rem; }
+    .sidebar-brand-logo {
+      width: 36px; height: 36px; border-radius: 12px; background: #d8ff45; padding: 4px;
+      display: grid; place-items: center; border: 1px solid #d8ff45; flex-shrink: 0;
+    }
+    .sidebar-brand-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
     /* ---- app layout: sidebar + content ---- */
     .app-shell { display: flex; min-height: 100vh; }
@@ -944,37 +1007,25 @@
   </style>
 </head>
 <body class="bg-app">
-  <!-- Resume-session overlay: shown instantly if a token exists, hidden once auth completes -->
-  <div id="resume-overlay" class="hidden">
-    <div class="w-14 h-14 rounded-2xl bg-[#d8ff45] p-1.5 shadow-md grid place-items-center border border-[#d8ff45]/60">
-      <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill" class="w-full h-full object-contain">
+  <!-- Resume-session overlay: shown synchronously on frame 0 via html.is-resuming, hidden once unlock runs -->
+  <div id="resume-overlay">
+    <div class="splash-logo-wrap">
+      <img src="assets/images/logo.png?v=20261220_01" width="44" height="44" alt="ChillPill">
     </div>
-    <p class="text-sm text-slate-400 font-semibold mono animate-pulse">Resuming session…</p>
+    <div class="splash-spinner" aria-hidden="true"></div>
+    <p id="resume-overlay-text" class="splash-text">Resuming session…</p>
+    <div id="resume-overlay-actions" class="splash-actions hidden">
+      <button type="button" class="splash-btn splash-btn-primary" onclick="location.reload()">Reload</button>
+      <button type="button" class="splash-btn" onclick="try{sessionStorage.removeItem('chillpill_staff');}catch(e){}document.documentElement.classList.remove('is-resuming');">Sign in</button>
+    </div>
   </div>
-
-  <!-- Synchronously hide login if a session token is present — prevents flash of login form -->
-  <script>
-    (function() {
-      try {
-        if (sessionStorage.getItem('chillpill_staff')) {
-          document.documentElement.style.setProperty('--_hide-lock', '1');
-          document.addEventListener('DOMContentLoaded', function() {
-            var ls = document.getElementById('lock-screen');
-            var ro = document.getElementById('resume-overlay');
-            if (ls) ls.classList.add('resuming');
-            if (ro) ro.classList.remove('hidden');
-          });
-        }
-      } catch(e) {}
-    })();
-  </script>
 
   <!-- ===================== LOGIN SCREEN ===================== -->
   <div id="lock-screen">
 
     <form id="lock-form" class="panel rounded-2xl p-8 w-full max-w-sm mx-4">
-      <div class="w-14 h-14 rounded-2xl bg-[#d8ff45] p-1.5 shadow-md grid place-items-center mb-4 border border-[#d8ff45]">
-        <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill Logo" class="w-full h-full object-contain">
+      <div class="login-logo-wrap">
+        <img src="assets/images/logo.png?v=20261220_01" width="44" height="44" alt="ChillPill Logo">
       </div>
       <h1 id="lock-heading" class="text-xl font-bold">Staff login</h1>
       <p id="lock-subheading" class="text-sm text-slate-400 mt-1 mb-5">Sign in with your ChillPill staff account.</p>
@@ -996,8 +1047,8 @@
     <!-- ===================== SIDEBAR ===================== -->
     <aside class="sidebar" id="sidebar">
       <div class="flex items-center gap-3 px-4 py-4 border-b border-slate-700/70">
-        <div class="w-9 h-9 rounded-xl bg-[#d8ff45] p-1 shadow-md grid place-items-center shrink-0 border border-[#d8ff45]">
-          <img src="assets/images/logo.png?v=20261220_01" alt="ChillPill Logo" class="w-full h-full object-contain">
+        <div class="sidebar-brand-logo shadow-md">
+          <img src="assets/images/logo.png?v=20261220_01" width="28" height="28" alt="ChillPill Logo">
         </div>
         <div class="min-w-0">
           <p id="sidebar-cafe-name" class="font-bold text-sm truncate"><span class="text-white">CHILL</span><span class="brand-pill">PILL</span> Gaming Cafe</p>
@@ -4954,7 +5005,7 @@
 
   <script src="assets/js/config.js" defer></script>
   <script defer src="assets/js/config.local.js" onerror="console.info('[ChillPill] No config.local.js override found — using assets/js/config.js placeholders.')"></script>
-  <script defer src="assets/js/supabaseClient.js"></script>
+  <script defer src="assets/js/supabaseClient.js?v=20261222_01"></script>
   <script defer src="assets/js/passwordHash.js"></script>
   <script defer src="assets/js/food-partner-math.js?v=20261220_02"></script>
   <script defer src="assets/js/food-partners.js?v=20261220_02"></script>
@@ -4972,7 +5023,7 @@
   <script defer src="assets/js/statements.js?v=20261117_01"></script>
   <script defer src="assets/js/cafe-floor-plan.js?v=20261118_01"></script>
   <script defer src="assets/js/menu-defaults.js?v=20261121_01"></script>
-  <script defer src="assets/js/dashboard.js?v=20261220_02"></script>
+  <script defer src="assets/js/dashboard.js?v=20261222_01"></script>
   <script defer src="assets/js/tournament.js?v=20260930"></script>
 </body>
 </html>

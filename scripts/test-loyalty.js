@@ -141,5 +141,6 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261027_loyalty.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261219_loyalty_physical_card.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261220_loyalty_name_profiles.sql','utf8').trim()));
+ assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_sessions_payment_columns.sql','utf8').trim()));
  console.log('Passed: clickable loyalty KPI/filter chips, name-only/phone-only/username profiles, duplicate disambiguation, physical stamp cards, edit/merge RPC, new-session/edit markdowns, auto-apply checkout, food-protection cap, and migration parity.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -17,6 +17,21 @@
     return;
   }
 
+  try {
+    const origin = new URL(cfg.SUPABASE_URL).origin;
+    if (origin && document.head) {
+      ["preconnect", "dns-prefetch"].forEach((rel) => {
+        if (!document.head.querySelector(`link[rel="${rel}"][href="${origin}"]`)) {
+          const link = document.createElement("link");
+          link.rel = rel;
+          link.href = origin;
+          if (rel === "preconnect") link.crossOrigin = "anonymous";
+          document.head.appendChild(link);
+        }
+      });
+    }
+  } catch (e) {}
+
   window.sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { persistSession: false }
   });

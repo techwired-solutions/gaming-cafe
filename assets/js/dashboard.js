@@ -218,6 +218,11 @@
   }
 
   function initLogin() {
+    window.__chillpillBooted = true;
+    if (window.__chillpillResumeTimer) {
+      clearTimeout(window.__chillpillResumeTimer);
+      window.__chillpillResumeTimer = null;
+    }
     const mode = getLoginMode();
     const lockScreen = document.getElementById("lock-screen");
     const appRoot = document.getElementById("app-root");
@@ -247,47 +252,68 @@
 
     if (!window.SUPABASE_CONFIGURED) warning.classList.remove("hidden");
 
+    function clearResumeState() {
+      document.documentElement.classList.remove("is-resuming");
+      const ro = document.getElementById("resume-overlay");
+      if (ro) ro.classList.add("hidden");
+      const ls = document.getElementById("lock-screen");
+      if (ls) ls.classList.remove("resuming");
+    }
+
     function unlock(staff) {
       currentStaff = staff;
       sessionStorage.setItem("chillpill_staff", JSON.stringify(staff));
-      // Hide lock screen and resume overlay
+      clearResumeState();
       const ls = document.getElementById("lock-screen");
-      const ro = document.getElementById("resume-overlay");
       if (ls) ls.remove();
-      if (ro) ro.classList.add("hidden");
       appRoot.classList.remove("hidden");
       bootstrap();
     }
 
-    async function tryResumeSession() {
+    function tryResumeSession() {
       const raw = sessionStorage.getItem("chillpill_staff");
       if (!raw || !window.SUPABASE_CONFIGURED) {
-        // No token — make sure overlay is hidden and lock screen is visible
-        const ro = document.getElementById("resume-overlay");
-        if (ro) ro.classList.add("hidden");
-        const ls = document.getElementById("lock-screen");
-        if (ls) ls.classList.remove("resuming");
+        clearResumeState();
         return;
       }
+      let staff = null;
       try {
-        const staff = JSON.parse(raw);
-        const { data, error: err } = await window.sb.from("staff").select("*").eq("id", staff.id).maybeSingle();
-        if (!err && data && data.active) {
-          unlock({ id: data.id, name: data.name, username: data.username, role: data.role });
-        } else {
-          sessionStorage.removeItem("chillpill_staff");
-          const ro = document.getElementById("resume-overlay");
-          if (ro) ro.classList.add("hidden");
-          const ls = document.getElementById("lock-screen");
-          if (ls) ls.classList.remove("resuming");
-        }
+        staff = JSON.parse(raw);
       } catch (e) {
-        sessionStorage.removeItem("chillpill_staff");
-        const ro = document.getElementById("resume-overlay");
-        if (ro) ro.classList.add("hidden");
-        const ls = document.getElementById("lock-screen");
-        if (ls) ls.classList.remove("resuming");
+        staff = null;
       }
+      if (!staff || !staff.id || !staff.role) {
+        sessionStorage.removeItem("chillpill_staff");
+        if (typeof clearOverviewCache === "function") clearOverviewCache();
+        clearResumeState();
+        return;
+      }
+
+      // Optimistically unlock immediately on refresh so the splash screen never
+      // stalls waiting for Supabase, then verify account status in the background.
+      unlock({ id: staff.id, name: staff.name || "Staff", username: staff.username || "", role: staff.role });
+
+      Promise.resolve()
+        .then(() => window.sb.from("staff").select("id,name,username,role,active").eq("id", staff.id).maybeSingle())
+        .then(({ data, error: err }) => {
+          if (err) return; // Transient network error — don't kick active staff out.
+          if (!data || !data.active) {
+            sessionStorage.removeItem("chillpill_staff");
+            if (typeof clearOverviewCache === "function") clearOverviewCache();
+            location.reload();
+            return;
+          }
+          const verified = { id: data.id, name: data.name, username: data.username, role: data.role };
+          const roleChanged = currentStaff && currentStaff.role !== verified.role;
+          currentStaff = verified;
+          sessionStorage.setItem("chillpill_staff", JSON.stringify(verified));
+          const nameEl = document.getElementById("current-staff-name");
+          const roleEl = document.getElementById("current-staff-role");
+          if (nameEl) nameEl.textContent = verified.name || "—";
+          if (roleEl) roleEl.textContent = verified.role === "admin" ? "Owner / Admin" : "Staff";
+          if (roleChanged && typeof applyRoleVisibility === "function") applyRoleVisibility();
+        })
+        .catch(() => {});
     }
 
     async function loginByUsername(password) {
@@ -384,7 +410,7 @@
     if (btn) btn.disabled = true;
     if (icon) icon.classList.add("animate-spin");
     try {
-      await loadAll();
+      await loadAll({ waitAll: true });
       renderAllLists();
       if (typeof renderWaitingList === "function") renderWaitingList();
       if (typeof renderMenu === "function") renderMenu();
@@ -431,6 +457,7 @@
 
     document.getElementById("logout-button").addEventListener("click", () => {
       sessionStorage.removeItem("chillpill_staff");
+      if (typeof clearOverviewCache === "function") clearOverviewCache();
       location.reload();
     });
 
@@ -2793,7 +2820,7 @@
       return r.food_items.some((f) => f && f.id !== "_extra_ctrl" && f.name && f.name !== "Item" && Number(f.qty) > 0);
     }).length;
     document.getElementById("today-revenue").textContent = inr(todayRevenue);
-    document.getElementById("record-count").textContent = records.length;
+    document.getElementById("record-count").textContent = overviewOnlyLoaded && records.length >= 150 ? `${records.length}+` : records.length;
 
     // ---- Unpaid / Due panel & shortcut badge ----
     const unpaidGroups = getUnpaidCustomersGrouped();
@@ -9669,6 +9696,134 @@
     for(const key of overdueToasted)if(!present.has(key))overdueToasted.delete(key);
   }
 
+  // ---------- instant overview cache (non-sensitive operational state only) ----------
+  const OVERVIEW_CACHE_KEY = "chillpill_overview_cache_v1";
+  let overviewOnlyLoaded = false;
+  let overviewCacheTimer = null;
+
+  function markFullSessionsLoaded() {
+    overviewOnlyLoaded = false;
+    scheduleOverviewCacheSave();
+  }
+
+  function clearOverviewCache() {
+    clearTimeout(overviewCacheTimer);
+    overviewCacheTimer = null;
+    try { localStorage.removeItem(OVERVIEW_CACHE_KEY); } catch (_) {}
+  }
+
+  function buildOverviewCacheSnapshot() {
+    const compactSessions = [];
+    const seen = new Set();
+    for (const r of records) {
+      if (!r || !r.id || deletedRecordIds.has(String(r.id))) continue;
+      const isLive = r.status === "Active" || r.status === "Booked";
+      const isToday = isRecordToday(r);
+      const hasDue = Number(r.due_amount) > 0;
+      if (isLive || isToday || hasDue || compactSessions.length < 80) {
+        if (!seen.has(String(r.id))) {
+          seen.add(String(r.id));
+          compactSessions.push(r);
+        }
+      }
+      if (!isLive && compactSessions.length >= 200) break;
+    }
+    return {
+      savedAt: Date.now(),
+      settings: cafeSettings || null,
+      stations: Array.isArray(stations) ? stations : [],
+      waitingList: Array.isArray(waitingList) ? waitingList : [],
+      tables: Array.isArray(waitingTables) ? waitingTables : [],
+      menuItems: Array.isArray(menuItems) ? menuItems : [],
+      sessions: compactSessions
+    };
+  }
+
+  function scheduleOverviewCacheSave() {
+    clearTimeout(overviewCacheTimer);
+    overviewCacheTimer = setTimeout(() => {
+      overviewCacheTimer = null;
+      try {
+        localStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify(buildOverviewCacheSnapshot()));
+      } catch (_) {}
+    }, 250);
+  }
+
+  function hydrateOverviewCache() {
+    try {
+      const raw = localStorage.getItem(OVERVIEW_CACHE_KEY);
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || typeof snap !== "object") return false;
+      let hydrated = false;
+      if (snap.settings && !cafeSettings) {
+        cafeSettings = snap.settings;
+        if (snap.settings.bros_burger_whatsapp != null) partnerSettings.bros_burger_whatsapp = snap.settings.bros_burger_whatsapp;
+        if (snap.settings.bardali_whatsapp != null) partnerSettings.bardali_whatsapp = snap.settings.bardali_whatsapp;
+        syncPartnerSettingsInputs();
+        const adminRate = document.getElementById("admin-rate");
+        const rateEl = document.getElementById("rate");
+        if (adminRate && snap.settings.default_rate != null) adminRate.value = snap.settings.default_rate;
+        if (rateEl && snap.settings.default_rate != null) rateEl.value = snap.settings.default_rate;
+        fillContentForm(snap.settings);
+        hydrated = true;
+      }
+      if (Array.isArray(snap.stations) && snap.stations.length && !stations.length) {
+        stations = snap.stations;
+        renderStationDatalist();
+        renderStationsBoard();
+        renderStationChips("station-chips-container", "station-name");
+        if (currentStaff && currentStaff.role === "admin") renderStationManageList();
+        hydrated = true;
+      }
+      if (Array.isArray(snap.tables) && snap.tables.length && !waitingTables.length) {
+        waitingTables = snap.tables;
+        renderTableDatalist();
+        if (currentStaff && currentStaff.role === "admin") renderTableManageList();
+      }
+      if (Array.isArray(snap.waitingList) && !waitingList.length) {
+        waitingList = snap.waitingList;
+        renderWaitingList();
+      }
+      if (Array.isArray(snap.menuItems) && snap.menuItems.length && !menuItems.length) {
+        menuItems = snap.menuItems;
+        renderMenu();
+        refreshFoodMenus();
+      }
+      if (Array.isArray(snap.sessions) && !records.length) {
+        records = snap.sessions.filter(row => row && row.id && !deletedRecordIds.has(String(row.id)));
+        overviewOnlyLoaded = true;
+        renderAllLists();
+        hydrated = true;
+      }
+      return hydrated;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Fast first-paint query: active/booked sessions + latest 150 sessions.
+  // Never overwrites a full fetchSessions() response that started after it.
+  async function fetchOverviewSessions() {
+    const startGen = fetchSessions.generation || 0;
+    const [liveRes, recentRes] = await Promise.allSettled([
+      window.sb.from("sessions").select("*").in("status", ["Active", "Booked"]).order("created_at", { ascending: false }).limit(200),
+      window.sb.from("sessions").select("*").order("created_at", { ascending: false }).order("id").limit(150)
+    ]);
+    if ((fetchSessions.generation || 0) !== startGen) return;
+    const liveData = liveRes.status === "fulfilled" && !liveRes.value.error ? (liveRes.value.data || []) : null;
+    const recentData = recentRes.status === "fulfilled" && !recentRes.value.error ? (recentRes.value.data || []) : null;
+    if (!liveData && !recentData) return;
+    const map = new Map();
+    [...(liveData || []), ...(recentData || [])].forEach(row => {
+      if (row && row.id && !deletedRecordIds.has(String(row.id))) map.set(String(row.id), row);
+    });
+    records = Array.from(map.values()).sort((a, b) => new Date(b.created_at || b.start_time || 0) - new Date(a.created_at || a.start_time || 0));
+    overviewOnlyLoaded = true;
+    renderAllLists();
+    scheduleOverviewCacheSave();
+  }
+
   // ---------- supabase data loading ----------
   async function fetchSessions() {
     const generation=(fetchSessions.generation||0)+1;fetchSessions.generation=generation;
@@ -9680,6 +9835,7 @@
       all.push(...(data||[])); if (!data || data.length<1000) break;
     }
     records=all.filter(row => !deletedRecordIds.has(String(row.id))); renderAllLists();
+    if (typeof markFullSessionsLoaded === "function") markFullSessionsLoaded();
   }
 
   async function fetchMenu() {
@@ -9692,6 +9848,7 @@
     window.ChillPillInventory.refreshMenu();
     window.FoodPartners.refresh();
     refreshFoodMenus();
+    scheduleOverviewCacheSave();
   }
 
   async function fetchSettings() {
@@ -9707,6 +9864,7 @@
     document.getElementById("rate").value = data.default_rate;
     calculateAmount();
     fillContentForm(data);
+    scheduleOverviewCacheSave();
   }
 
   async function fetchStaff() {
@@ -9725,6 +9883,7 @@
     if (error) return;
     waitingList = data || [];
     renderWaitingList();
+    scheduleOverviewCacheSave();
   }
 
   async function fetchStations() {
@@ -9737,6 +9896,7 @@
     renderStationsBoard();
     renderStationChips("station-chips-container", "station-name");
     if (currentStaff && currentStaff.role === "admin") renderStationManageList();
+    scheduleOverviewCacheSave();
   }
 
   async function fetchTables() {
@@ -9747,30 +9907,34 @@
     waitingTables = data || [];
     renderTableDatalist();
     if (currentStaff && currentStaff.role === "admin") renderTableManageList();
+    scheduleOverviewCacheSave();
   }
 
   function setConnectionStatus(ok, label) {
-    document.getElementById("connection-dot").style.background = ok ? "#d8ff45" : "#ff6875";
-    document.getElementById("connection-label").textContent = label;
+    const dot = document.getElementById("connection-dot");
+    const lbl = document.getElementById("connection-label");
+    if (dot) dot.style.background = ok === "syncing" ? "#f59e0b" : (ok ? "#d8ff45" : "#ff6875");
+    if (lbl) lbl.textContent = label;
   }
 
-  async function loadAll() {
-    // Load core operational views first in parallel so the dashboard opens quickly
-    // without blocking on archive summaries or admin-only accounting tables.
-    const corePromise = Promise.allSettled([
+  async function loadAll(opts = {}) {
+    // Phase 1: Render critical Overview state as fast as possible using small parallel queries.
+    await Promise.allSettled([
       fetchSettings(),
       fetchStations(),
-      fetchSessions(),
-      fetchMenu(),
+      fetchOverviewSessions(),
       fetchWaitingList(),
-      fetchTables()
+      fetchTables(),
+      fetchMenu()
     ]);
-    await corePromise;
     sdkReady = true;
-    setConnectionStatus(true, "Connected");
+    const connLabel = document.getElementById("connection-label")?.textContent;
+    if (connLabel !== "Live") setConnectionStatus(true, "Connected");
 
-    // Load secondary/admin datasets in parallel without stalling initial interaction.
-    await Promise.allSettled([
+    // Phase 2: Load full session history and secondary/admin datasets in the background
+    // so Overview is immediately interactive without waiting on heavy tables.
+    const backgroundWork = Promise.allSettled([
+      fetchSessions(),
       fetchStaff(),
       fetchExpenses(),
       fetchNotices(),
@@ -9782,6 +9946,7 @@
       fetchTournamentFinances(),
       typeof window._fetchTournaments === "function" ? window._fetchTournaments() : Promise.resolve()
     ]);
+    if (opts && opts.waitAll) await backgroundWork;
   }
 
   const realtimeRefreshTimers=new Map();
@@ -11002,7 +11167,8 @@ Here is the menu image:`;
       return;
     }
 
-    setConnectionStatus(false, "Connecting…");
+    const hydratedCache = hydrateOverviewCache();
+    setConnectionStatus(hydratedCache ? "syncing" : false, hydratedCache ? "Syncing…" : "Connecting…");
     // Subscribe to realtime immediately so updates made during initial fetch are never missed.
     try {
       subscribeRealtime();
@@ -11014,7 +11180,8 @@ Here is the menu image:`;
     const connectionTimeout = setTimeout(() => {
       if (!sdkReady) {
         sdkReady = true;
-        setConnectionStatus(true, "Connected");
+        const lbl = document.getElementById("connection-label")?.textContent;
+        if (lbl === "Connecting…" || lbl === "Syncing…") setConnectionStatus(true, "Connected");
       }
     }, 6000);
 
@@ -11025,7 +11192,8 @@ Here is the menu image:`;
       .finally(() => {
         clearTimeout(connectionTimeout);
         sdkReady = true;
-        if (document.getElementById("connection-label").textContent === "Connecting…") {
+        const lbl = document.getElementById("connection-label")?.textContent;
+        if (lbl === "Connecting…" || lbl === "Syncing…") {
           setConnectionStatus(true, "Connected");
         }
       });
