@@ -9973,6 +9973,7 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_visits" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_rewards" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_profiles" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_adjustments" }, () => queueRealtimeRefresh("loyalty",()=>window.CafeLoyalty.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, () => queueRealtimeRefresh("menu",fetchMenu))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_partners" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_corrections" }, () => queueRealtimeRefresh("accounting",()=>window.CafeAccounting.load()))

@@ -1,6 +1,6 @@
 /* Native hourly loyalty. Awards, pause intervals and reward spending are database-owned. */
 (function(){'use strict';
- let env,visits=[],rewards=[],profiles=[],ready=false,profilesReady=false,quote=null,selected=null,opening=0,loading=false,queued=false,activeFilter='all',editingBusy=false;
+ let env,visits=[],rewards=[],profiles=[],adjustments=[],ready=false,profilesReady=false,adjustmentsReady=false,quote=null,selected=null,opening=0,loading=false,queued=false,activeFilter='all',editingBusy=false;
  const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'रु '+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  const duration=n=>`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;
@@ -23,16 +23,16 @@
  function hasRedeemedTag(notes){return /\[Loyalty Redeemed:\s*([^\]]*)\]/i.test(String(notes||''));}
  function estimateCredit(minutes,rate){const m=Math.min(60,Math.max(0,Number(minutes)||0)),r=Math.max(0,Number(rate)||0);return m>0&&r>0?Math.round(m/60*r):0;}
  function profileFor(key){return profiles.find(p=>p.loyalty_key===key)||null;}
- function balance(keyOrPhone){const key=normalizeKey(keyOrPhone)||String(keyOrPhone||'').trim();const own=visits.filter(v=>v.phone===key),carried=window.CafeArchive?.carry().find(c=>c.phone===key),active=rewards.filter(r=>r.phone===key&&!r.voided_at),digitalSpent=active.filter(r=>(r.source||'digital')!=='physical_card').length,physicalSpent=active.filter(r=>r.source==='physical_card'||r.source==='prior_physical_card').length,priorPhysicalSpent=active.filter(r=>r.source==='prior_physical_card').length,spent=active.length,stamps=own.reduce((n,v)=>n+v.stamps,0)+Number(carried?.stamps||0),prof=profileFor(key);return {phone:key,key,profile:prof,own,carried,spent,digitalSpent,physicalSpent,priorPhysicalSpent,stamps,available:Math.max(0,Math.floor(stamps/10)-digitalSpent),progress:Math.max(0,stamps-digitalSpent*10)%10,deficit:Math.max(0,digitalSpent*10-stamps)};}
+ function balance(keyOrPhone){const key=normalizeKey(keyOrPhone)||String(keyOrPhone||'').trim();const own=visits.filter(v=>v.phone===key),carried=window.CafeArchive?.carry().find(c=>c.phone===key),activeAdj=adjustments.filter(a=>a.phone===key&&!a.voided_at),adjustmentStamps=activeAdj.reduce((n,a)=>n+Number(a.stamp_delta||0),0),active=rewards.filter(r=>r.phone===key&&!r.voided_at),digitalSpent=active.filter(r=>(r.source||'digital')!=='physical_card').length,physicalSpent=active.filter(r=>r.source==='physical_card'||r.source==='prior_physical_card').length,priorPhysicalSpent=active.filter(r=>r.source==='prior_physical_card').length,spent=active.length,stamps=Math.max(0,own.reduce((n,v)=>n+v.stamps,0)+Number(carried?.stamps||0)+adjustmentStamps),prof=profileFor(key);return {phone:key,key,profile:prof,own,carried,activeAdj,adjustmentStamps,spent,digitalSpent,physicalSpent,priorPhysicalSpent,stamps,available:Math.max(0,Math.floor(stamps/10)-digitalSpent),progress:Math.max(0,stamps-digitalSpent*10)%10,deficit:Math.max(0,digitalSpent*10-stamps)};}
  function choiceCredit(c,source){if(!c)return 0;return source==='physical_card'?Number(c.booked_credit??c.credit??0):Number(c.credit??0);}
  function choiceMinutes(c,source){if(!c)return 0;return Math.floor(source==='physical_card'?Number(c.booked_minutes??c.minutes??0):Number(c.minutes??0));}
  function currentSource(){const el=$('checkout-loyalty-source');return el&&el.value==='physical_card'?'physical_card':'digital';}
  function currentNote(){const el=$('checkout-loyalty-note');return el?String(el.value||'').trim():'';}
  function applyButtonLabel(source){return source==='physical_card'?'Use 1 physical-card reward':'Use 1 free-hour reward';}
  async function all(table,orderCol){let result=[];for(let offset=0;;offset+=1000){const {data,error}=await env.db().from(table).select('*').order(orderCol||(table==='loyalty_visits'?'session_id':table==='loyalty_profiles'?'loyalty_key':'id')).range(offset,offset+999);if(error)throw error;result.push(...data);if(data.length<1000)return result;}}
- async function load(){if(!env?.db())return;if(loading){queued=true;return;}loading=true;try{[visits,rewards]=await Promise.all([all('loyalty_visits'),all('loyalty_rewards')]);try{profiles=await all('loyalty_profiles','loyalty_key');profilesReady=true;}catch(e){profiles=[];profilesReady=false;}ready=true;if($('loyalty-status'))$('loyalty-status').textContent=profilesReady?'':'To track name-only customers & unique usernames, run supabase/migrations/20261220_loyalty_name_profiles.sql in Supabase SQL Editor, then refresh.';render();syncNewSession();}catch(error){ready=false;if($('loyalty-status'))$('loyalty-status').textContent=['42P01','PGRST205','PGRST202'].includes(error.code)?'Activate native loyalty: run supabase/migrations/20261027_loyalty.sql in Supabase SQL Editor, then refresh.':'Could not load loyalty: '+error.message;}finally{loading=false;if(queued){queued=false;load();}}}
+ async function load(){if(!env?.db())return;if(loading){queued=true;return;}loading=true;try{[visits,rewards]=await Promise.all([all('loyalty_visits'),all('loyalty_rewards')]);try{profiles=await all('loyalty_profiles','loyalty_key');profilesReady=true;}catch(e){profiles=[];profilesReady=false;}try{adjustments=await all('loyalty_adjustments','id');adjustmentsReady=true;}catch(e){adjustments=[];adjustmentsReady=false;}ready=true;if($('loyalty-status')){const msgs=[];if(!profilesReady)msgs.push('To track name-only customers & unique usernames, run supabase/migrations/20261220_loyalty_name_profiles.sql in Supabase SQL Editor, then refresh.');if(!adjustmentsReady)msgs.push('To edit or restart stamp progress, run supabase/migrations/20261222_loyalty_progress_adjustments.sql in Supabase SQL Editor, then refresh.');$('loyalty-status').textContent=msgs.join(' ');}render();syncNewSession();}catch(error){ready=false;if($('loyalty-status'))$('loyalty-status').textContent=['42P01','PGRST205','PGRST202'].includes(error.code)?'Activate native loyalty: run supabase/migrations/20261027_loyalty.sql in Supabase SQL Editor, then refresh.':'Could not load loyalty: '+error.message;}finally{loading=false;if(queued){queued=false;load();}}}
  function customerRecords(){
-  const keys=[...new Set(visits.map(v=>v.phone).concat(rewards.map(r=>r.phone),(window.CafeArchive?.carry()||[]).map(c=>c.phone),profiles.map(p=>p.loyalty_key)))].filter(Boolean);
+  const keys=[...new Set(visits.map(v=>v.phone).concat(rewards.map(r=>r.phone),adjustments.map(a=>a.phone),(window.CafeArchive?.carry()||[]).map(c=>c.phone),profiles.map(p=>p.loyalty_key)))].filter(Boolean);
   return keys.map(key=>{
    const b=balance(key),ordered=[...b.own].sort((a,b)=>String(b.visited_at).localeCompare(String(a.visited_at)));
    const rawPhone=b.profile?.phone_number||(isPhoneKey(key)?key:'');
@@ -98,8 +98,10 @@
     c.available>0?`<span class="inv-badge" style="color:#047857;background:rgba(16,185,129,.15)">${c.available} free hr</span>`:''
    ].filter(Boolean).join(' ');
    const contactPart=c.hasPhone?esc(c.rawPhone):(c.username?`@${esc(c.username)}`:'Name only');
+   const adjHistory=adjustments.filter(a=>a.phone===c.key).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(a=>{const sign=Number(a.stamp_delta)>0?'+':'−',abs=Math.abs(Number(a.stamp_delta)||0);const badge=`<span class="inv-badge${Number(a.stamp_delta)<0?' inv-badge-low':''}">${sign}${abs} stamp${abs===1?'':'s'}</span>`;const notePart=a.note?` · <em>${esc(a.note)}</em>`:'';const undoBtn=!a.voided_at?` <button type="button" class="inv-button ml-2" style="padding:.12rem .45rem;font-size:.68rem;" data-loyalty-void-adj="${esc(a.id)}">Undo</button>`:'';return `<li class="flex flex-wrap items-center gap-1">${esc(new Date(a.created_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kathmandu'}))} · ${badge} · ${a.voided_at?'Reversed':'Applied'} · ${esc(a.staff_name)}${notePart}${undoBtn}</li>`;}).join('');
    const markBtn=c.available>0?`<button type="button" class="inv-button inv-primary" data-loyalty-mark-redeemed="${esc(c.key)}">Mark redeemed</button>`:'';
-   return `<details class="inv-surface rounded-xl p-4 mb-3"><summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong>${esc(c.displayName)}</strong> · ${contactPart} ${badges}<span class="block inv-muted text-sm">${duration(c.playedSeconds)} played · ${c.stamps} lifetime stamps · ${c.progress}/10 toward next reward · ${c.available} free hour(s) available</span></div></summary><div class="mt-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><p class="text-sm">${c.spent} reward(s) redeemed${spentBreakdown}${c.deficit?` · ${c.deficit} stamps to recover after corrected visits`:''}</p><div class="flex flex-wrap items-center gap-2">${markBtn}<button type="button" class="inv-button" data-loyalty-edit="${esc(c.key)}">Edit details</button></div></div>${c.carried?`<p class="inv-muted text-sm mb-2">Archived visits: ${Number(c.carried.visits)} · ${Number(c.carried.stamps)} stamps retained · ${duration(Number(c.carried.played_seconds))}. Visit details are in the downloaded archives.</p>`:''}<div class="overflow-x-auto"><table class="inv-table loyalty-visit-table w-full text-sm"><colgroup><col style="width:32%"><col style="width:32%"><col style="width:24%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Start time (Nepal)</th><th scope="col">End time (Nepal)</th><th scope="col">Playing time</th><th scope="col">Stamps</th></tr></thead><tbody>${history||(c.carried?'<tr><td colspan="4">Visit details are in your downloaded archives.</td></tr>':'<tr><td colspan="4">No eligible visits</td></tr>')}</tbody></table></div>${used?`<p class="font-semibold mt-3">Reward history</p><ul class="text-sm inv-muted space-y-1 mt-1">${used}</ul>`:''}</div></details>`;
+   const progBtn=`<button type="button" class="inv-button" data-loyalty-progress="${esc(c.key)}">Edit progress</button>`;
+   return `<details class="inv-surface rounded-xl p-4 mb-3"><summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong>${esc(c.displayName)}</strong> · ${contactPart} ${badges}<span class="block inv-muted text-sm">${duration(c.playedSeconds)} played · ${c.stamps} lifetime stamps${c.adjustmentStamps?` (${c.adjustmentStamps>0?'+':''}${c.adjustmentStamps} adj)`:''} · ${c.progress}/10 toward next reward · ${c.available} free hour(s) available</span></div></summary><div class="mt-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><p class="text-sm">${c.spent} reward(s) redeemed${spentBreakdown}${c.deficit?` · ${c.deficit} stamps to recover after corrected visits`:''}</p><div class="flex flex-wrap items-center gap-2">${markBtn}${progBtn}<button type="button" class="inv-button" data-loyalty-edit="${esc(c.key)}">Edit details</button></div></div>${c.carried?`<p class="inv-muted text-sm mb-2">Archived visits: ${Number(c.carried.visits)} · ${Number(c.carried.stamps)} stamps retained · ${duration(Number(c.carried.played_seconds))}. Visit details are in the downloaded archives.</p>`:''}<div class="overflow-x-auto"><table class="inv-table loyalty-visit-table w-full text-sm"><colgroup><col style="width:32%"><col style="width:32%"><col style="width:24%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Start time (Nepal)</th><th scope="col">End time (Nepal)</th><th scope="col">Playing time</th><th scope="col">Stamps</th></tr></thead><tbody>${history||(c.carried?'<tr><td colspan="4">Visit details are in your downloaded archives.</td></tr>':'<tr><td colspan="4">No eligible visits</td></tr>')}</tbody></table></div>${used?`<p class="font-semibold mt-3">Reward history</p><ul class="text-sm inv-muted space-y-1 mt-1">${used}</ul>`:''}${adjHistory?`<p class="font-semibold mt-3">Progress adjustments</p><ul class="text-sm inv-muted space-y-1 mt-1">${adjHistory}</ul>`:''}</div></details>`;
   }).join('');
   if($('loyalty-customers'))$('loyalty-customers').textContent=allCustomers.length;
   if($('loyalty-stamps'))$('loyalty-stamps').textContent=totalStamps;
@@ -384,6 +386,76 @@
    editingBusy=false;
   }
  }
+ function updateProgressPreview(){
+  const key=$('loyalty-progress-key')?.value?.trim(),preview=$('loyalty-progress-preview'),targetEl=$('loyalty-progress-target');
+  if(!key||!preview||!targetEl)return;
+  const rec=customerRecords().find(c=>c.key===key);if(!rec){preview.textContent='';return;}
+  const target=Math.floor(Number(targetEl.value));
+  if(Number.isNaN(target)||target<0||target>10){preview.textContent='Enter a whole number from 0 to 10.';return;}
+  const delta=rec.deficit>0?(target+rec.deficit):(target-rec.progress);
+  const newStamps=Math.max(0,rec.stamps+delta);
+  const newAvail=Math.max(0,Math.floor(newStamps/10)-rec.digitalSpent);
+  const newProg=Math.max(0,newStamps-rec.digitalSpent*10)%10;
+  if(delta===0){preview.textContent=`No change — stays at ${rec.progress}/10 toward next reward · ${rec.available} free hour(s) available.`;return;}
+  const sign=delta>0?'+':'−';
+  const extra=newAvail>rec.available?` (+${newAvail-rec.available} free hr)`:'';
+  preview.textContent=`Adjustment: ${sign}${Math.abs(delta)} stamp${Math.abs(delta)===1?'':'s'} → ${newProg}/10 toward next reward · ${newAvail} free hour(s) available${extra}`;
+ }
+ function openEditProgress(key){
+  const rec=customerRecords().find(c=>c.key===key);if(!rec||!$('loyalty-progress-modal'))return;
+  $('loyalty-progress-key').value=rec.key;
+  const contact=rec.hasPhone?rec.rawPhone:(rec.username?'@'+rec.username:'Name only');
+  const defText=rec.deficit>0?` · ${rec.deficit} deficit`:'';
+  $('loyalty-progress-summary').textContent=`${rec.displayName} · ${contact} — Currently ${rec.progress}/10 toward next reward · ${rec.available} free hour(s) available (${rec.stamps} lifetime stamps${defText})`;
+  $('loyalty-progress-target').value=String(rec.progress);
+  $('loyalty-progress-note').value='';
+  $('loyalty-progress-message').textContent='';
+  updateProgressPreview();
+  $('loyalty-progress-modal').classList.add('show');
+  $('loyalty-progress-target').focus();
+ }
+ function closeEditProgress(){
+  if(editingBusy)return;
+  $('loyalty-progress-modal')?.classList.remove('show');
+ }
+ async function saveEditProgress(event){
+  event.preventDefault();
+  if(editingBusy||!env?.db()||!env?.staff())return;
+  const key=$('loyalty-progress-key').value.trim();
+  const target=Math.floor(Number($('loyalty-progress-target').value));
+  const note=$('loyalty-progress-note').value.trim();
+  const msg=$('loyalty-progress-message');
+  if(Number.isNaN(target)||target<0||target>10){msg.textContent='Enter a whole number between 0 and 10.';return;}
+  editingBusy=true;$('loyalty-progress-save').disabled=true;msg.textContent='';
+  try{
+   const {error}=await env.db().rpc('loyalty_set_progress',{
+    p_staff_id:env.staff().id,p_loyalty_key:key,p_target_progress:target,p_note:note||null
+   });
+   if(error)throw error;
+   $('loyalty-progress-modal').classList.remove('show');
+   await load();
+   env.toast?.(target===0?'Stamp progress restarted to 0/10.':`Stamp progress updated to ${target}/10.`);
+  }catch(error){
+   msg.textContent=['PGRST202','42883'].includes(error.code)?'Run supabase/migrations/20261222_loyalty_progress_adjustments.sql in Supabase SQL Editor first, then refresh.':error.message;
+  }finally{
+   editingBusy=false;$('loyalty-progress-save').disabled=false;
+  }
+ }
+ async function voidAdjustment(adjId){
+  if(editingBusy||!env?.db()||!env?.staff()||!adjId)return;
+  if(typeof confirm==='function'&&!confirm('Reverse this stamp progress adjustment?'))return;
+  editingBusy=true;
+  try{
+   const {error}=await env.db().rpc('loyalty_void_adjustment',{p_staff_id:env.staff().id,p_adjustment_id:adjId});
+   if(error)throw error;
+   await load();
+   env.toast?.('Stamp progress adjustment reversed.');
+  }catch(error){
+   env.toast?.(['PGRST202','42883'].includes(error.code)?'Run supabase/migrations/20261222_loyalty_progress_adjustments.sql in Supabase SQL Editor first.':('Could not reverse: '+error.message));
+  }finally{
+   editingBusy=false;
+  }
+ }
  function init(context){
   env=context;
   $('loyalty-search')?.addEventListener('input',render);
@@ -393,6 +465,10 @@
   $('loyalty-list')?.addEventListener('click',e=>{
    const markBtn=e.target.closest('[data-loyalty-mark-redeemed]');
    if(markBtn){e.preventDefault();openMarkRedeemed(markBtn.dataset.loyaltyMarkRedeemed);return;}
+   const progBtn=e.target.closest('[data-loyalty-progress]');
+   if(progBtn){e.preventDefault();openEditProgress(progBtn.dataset.loyaltyProgress);return;}
+   const voidAdjBtn=e.target.closest('[data-loyalty-void-adj]');
+   if(voidAdjBtn){e.preventDefault();voidAdjustment(voidAdjBtn.dataset.loyaltyVoidAdj);return;}
    const voidBtn=e.target.closest('[data-loyalty-void]');
    if(voidBtn){e.preventDefault();voidManualReward(voidBtn.dataset.loyaltyVoid);return;}
    const btn=e.target.closest('[data-loyalty-edit]');
@@ -404,6 +480,11 @@
   $('loyalty-redeem-form')?.addEventListener('submit',saveMarkRedeemed);
   $('loyalty-redeem-cancel')?.addEventListener('click',closeMarkRedeemed);
   $('loyalty-redeem-modal')?.addEventListener('click',e=>{if(e.target===$('loyalty-redeem-modal'))closeMarkRedeemed();});
+  $('loyalty-progress-form')?.addEventListener('submit',saveEditProgress);
+  $('loyalty-progress-cancel')?.addEventListener('click',closeEditProgress);
+  $('loyalty-progress-target')?.addEventListener('input',updateProgressPreview);
+  $('loyalty-progress-restart')?.addEventListener('click',()=>{if($('loyalty-progress-target')){$('loyalty-progress-target').value='0';updateProgressPreview();}});
+  $('loyalty-progress-modal')?.addEventListener('click',e=>{if(e.target===$('loyalty-progress-modal'))closeEditProgress();});
   const srcEl=$('checkout-loyalty-source'),selEl=$('checkout-loyalty-choice'),noteEl=$('checkout-loyalty-note'),applyEl=$('checkout-loyalty-apply');
   if(srcEl)srcEl.addEventListener('change',()=>{if(selected)return;const s=currentSource();populateCheckoutChoices(s);if(applyEl){applyEl.textContent=applyButtonLabel(s);const can=quote&&quote.choices.some(c=>choiceCredit(c,s)>0)&&(s==='physical_card'||quote.available>0);applyEl.hidden=!can;}if(noteEl)noteEl.hidden=s!=='physical_card';});
   if(noteEl)noteEl.addEventListener('input',()=>{if(selected)selected.note=currentNote();});
@@ -438,5 +519,5 @@
   if(editApply)editApply.addEventListener('change',()=>{const k=loyaltyKey(editPhone?.value||'',editName?.value||'',editUser?.value||'');if(editApply.checked&&editSource){const bal=k?balance(k):null;if(!bal||bal.available<1)editSource.value='physical_card';}syncEdit();});
   if(editSource)editSource.addEventListener('change',syncEdit);
  }
- window.CafeLoyalty={render,init,load,open,reset,credit,checkout,selected:()=>selected,balance,normalizePhone,normalizeKey,slugify,cleanName,loyaltyKey,setFilter,getFilter:()=>activeFilter,parseTag,stripTag,formatTag,formatRedeemedTag,hasRedeemedTag,estimateCredit,syncNewSession,newSessionMark,newSessionUsername,resetNewSession,openEdit,syncEdit,editMark,editUsername,openEditCustomer,closeEditCustomer,openMarkRedeemed,closeMarkRedeemed,voidManualReward,customerRecords};
+ window.CafeLoyalty={render,init,load,open,reset,credit,checkout,selected:()=>selected,balance,normalizePhone,normalizeKey,slugify,cleanName,loyaltyKey,setFilter,getFilter:()=>activeFilter,parseTag,stripTag,formatTag,formatRedeemedTag,hasRedeemedTag,estimateCredit,syncNewSession,newSessionMark,newSessionUsername,resetNewSession,openEdit,syncEdit,editMark,editUsername,openEditCustomer,closeEditCustomer,openMarkRedeemed,closeMarkRedeemed,voidManualReward,openEditProgress,closeEditProgress,voidAdjustment,customerRecords};
 })();

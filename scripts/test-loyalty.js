@@ -13,12 +13,13 @@ const rewards=[
  {id:'prior1',phone:'9844444444',session_id:null,station_name:'Physical card (prior)',discount:0,staff_name:'Admin',source:'prior_physical_card',note:'Used before old records added',created_at:'2026-12-22T10:00:00+05:45',voided_at:null}
 ];
 const profiles=[{loyalty_key:'user:rohan-2',display_name:'Rohan',phone_number:'',username:'rohan-2'}];
+const adjustments=[{id:'adj1',phone:'name:rohan',stamp_delta:3,note:'Synced from card',staff_name:'Admin',created_at:'2026-12-22T11:00:00+05:45',voided_at:null}];
 const quote={phone:'9800000000',loyalty_key:'9800000000',has_phone:true,available:1,progress:2,session_seconds:5400,physical_redeemed:0,choices:[{name:'Station 1',credit:100,minutes:60,booked_credit:100,booked_minutes:60},{name:'Simulator',credit:200,minutes:60,booked_credit:200,booked_minutes:60}]};
 const physQuote={phone:'9811111111',loyalty_key:'9811111111',has_phone:true,available:0,progress:0,session_seconds:120,physical_redeemed:1,choices:[{name:'PS5 - Station 1',credit:10,minutes:2,booked_credit:300,booked_minutes:60}]};
 const nameQuote={phone:'name:rohan',loyalty_key:'name:rohan',has_phone:false,available:0,progress:2,session_seconds:3600,physical_redeemed:0,choices:[{name:'PS5 - Station 1',credit:300,minutes:60,booked_credit:300,booked_minutes:60}]};
 let nextQuote=quote;
 const context={window:{},document:{getElementById:node,querySelectorAll:sel=>sel.includes('discount-mode-btn')?buttons:chipEls},console};vm.createContext(context);vm.runInContext(fs.readFileSync('assets/js/loyalty.js','utf8'),context);
-const db={from(table){return {select(){return this},order(){return this},range:async()=>({data:table==='loyalty_visits'?visits:table==='loyalty_rewards'?rewards:table==='loyalty_profiles'?profiles:[],error:null})};},async rpc(name,args){calls.push({name,args});if(name==='loyalty_quote'){if(pending){const task=pending;pending=null;return task;}return {data:nextQuote,error:null};}if(rpcError){const err=rpcError;rpcError=null;return {error:err};}return fail?{error:Error('Concurrent reward spent')}:{data:{id:args.p_session_id,status:'Completed'},error:null};}};
+const db={from(table){return {select(){return this},order(){return this},range:async()=>({data:table==='loyalty_visits'?visits:table==='loyalty_rewards'?rewards:table==='loyalty_profiles'?profiles:table==='loyalty_adjustments'?adjustments:[],error:null})};},async rpc(name,args){calls.push({name,args});if(name==='loyalty_quote'){if(pending){const task=pending;pending=null;return task;}return {data:nextQuote,error:null};}if(rpcError){const err=rpcError;rpcError=null;return {error:err};}return fail?{error:Error('Concurrent reward spent')}:{data:{id:args.p_session_id,status:'Completed'},error:null};}};
 context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toasts.push(m),clearDiscount(){cleared++;},recalcNewSession(){nsRecalcs++;},rerender(){rerenders++;}});
 (async()=>{const loyalty=context.window.CafeLoyalty;await loyalty.load();
  assert.equal(node('loyalty-customers').textContent,6,'Lists digital, phone-only, name-only, @username, prior-redeemed, and physical-card customers');
@@ -30,6 +31,11 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.ok(node('loyalty-list').innerHTML.includes('Physical card (prior)'));
  assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-mark-redeemed="9833333333"'));
  assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-void="prior1"'));
+ assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-progress="name:rohan"'));
+ assert.ok(node('loyalty-list').innerHTML.includes('data-loyalty-void-adj="adj1"'));
+ assert.ok(node('loyalty-list').innerHTML.includes('Progress adjustments'));
+ assert.equal(loyalty.balance('name:rohan').stamps,5,'Adjustment +3 lifts Rohan from 2 to 5 stamps');
+ assert.equal(loyalty.balance('name:rohan').progress,5);
  assert.ok(node('loyalty-list').innerHTML.includes('Card #7'));
  assert.ok(node('loyalty-list').innerHTML.includes('No phone'));
  assert.ok(node('loyalty-list').innerHTML.includes('@rohan-2'));
@@ -113,6 +119,25 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.equal(calls.at(-1).name,'loyalty_void_manual_reward');
  assert.equal(calls.at(-1).args.p_reward_id,'prior1');
 
+ // Edit / restart progress toward next reward
+ loyalty.openEditProgress('name:rohan');
+ assert.equal(node('loyalty-progress-target').value,'5');
+ node('loyalty-progress-restart').handlers.click();
+ assert.equal(node('loyalty-progress-target').value,'0');
+ assert.ok(node('loyalty-progress-preview').textContent.includes('−5 stamps'));
+ node('loyalty-progress-note').value='Card reset';
+ await node('loyalty-progress-form').handlers.submit({preventDefault(){}});
+ assert.equal(calls.at(-1).name,'loyalty_set_progress');
+ assert.equal(calls.at(-1).args.p_loyalty_key,'name:rohan');
+ assert.equal(calls.at(-1).args.p_target_progress,0);
+ assert.equal(calls.at(-1).args.p_note,'Card reset');
+ node('loyalty-progress-target').value='10';
+ node('loyalty-progress-target').handlers.input();
+ assert.ok(node('loyalty-progress-preview').textContent.includes('+1 free hr'));
+ await loyalty.voidAdjustment('adj1');
+ assert.equal(calls.at(-1).name,'loyalty_void_adjustment');
+ assert.equal(calls.at(-1).args.p_adjustment_id,'adj1');
+
  // Checkout works for name-only customer with physical card
  nextQuote=nameQuote;
  await loyalty.open({id:'name-active',status:'Active',notes:loyalty.formatTag({source:'physical_card',station:'PS5 - Station 1',note:'Card #9'})});
@@ -173,5 +198,6 @@ context.window.CafeLoyalty.init({db:()=>db,staff:()=>({id:'staff'}),toast:m=>toa
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261220_loyalty_name_profiles.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_sessions_payment_columns.sql','utf8').trim()));
  assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_loyalty_prior_physical_redeem.sql','utf8').trim()));
+ assert.ok(schema.includes(fs.readFileSync('supabase/migrations/20261222_loyalty_progress_adjustments.sql','utf8').trim()));
  console.log('Passed: clickable loyalty KPI/filter chips, name-only/phone-only/username profiles, duplicate disambiguation, physical stamp cards, edit/merge RPC, new-session/edit markdowns, auto-apply checkout, food-protection cap, and migration parity.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
