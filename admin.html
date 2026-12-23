@@ -2566,7 +2566,7 @@
     <p id="inv-empty" class="text-sm inv-muted py-6 text-center" hidden>No inventory items yet. Add opening stock to get started.</p>
   </div>
   <div class="inv-surface p-4">
-    <div class="flex flex-wrap gap-3 items-center justify-between mb-3"><div><h3 class="font-bold">Stock movement history</h3><p class="inv-muted text-xs mt-1">Recent changes, with staff names and running balances.</p></div><label class="text-xs inv-muted">Item<select id="inv-history-filter" class="form-control mt-1"><option value="">All items</option></select></label></div>
+    <div class="flex flex-wrap gap-3 items-center justify-between mb-3"><div><h3 class="font-bold">Stock movement history</h3><p class="inv-muted text-xs mt-1">Ordered by actual billing / stock date. Backdated orders before an item's opening stock do not reduce current stock.</p></div><label class="text-xs inv-muted">Item<select id="inv-history-filter" class="form-control mt-1"><option value="">All items</option></select></label></div>
     <div class="overflow-x-auto"><table class="w-full text-xs inv-table"><thead><tr><th>When</th><th>Item</th><th>Movement</th><th>Change</th><th>Balance</th><th>Staff / reason</th></tr></thead><tbody id="inv-history"></tbody></table></div>
     <p id="inv-history-empty" class="text-sm inv-muted py-4" hidden>No movements yet.</p><button type="button" id="inv-history-more" class="inv-button mt-3" hidden>Load older movements</button>
   </div>
@@ -3054,6 +3054,7 @@
     <label class="block text-xs mb-3">Movement<select id="inv-move-type" class="form-control mt-1"><option value="restock">Restock / purchase</option><option value="usage">Issue equipment / internal use</option><option value="return">Return equipment / stock</option><option value="waste">Damaged / wasted / lost</option><option value="adjustment">Stocktake — set actual available count</option></select></label>
     <label class="block text-xs mb-3"><span id="inv-move-qty-label">Quantity to add</span><input id="inv-move-qty" type="number" min="0.001" step="0.001" class="form-control mt-1" required></label>
     <label id="inv-move-cost-wrap" class="block text-xs mb-3">Cost per unit (रु)<input id="inv-move-cost" type="number" min="0" step="0.01" class="form-control mt-1"></label>
+    <label class="block text-xs mb-3">Stock date <span class="inv-muted">(leave as current time, or set actual purchase / count date)</span><input id="inv-move-date" type="datetime-local" class="form-control mt-1"></label>
     <label class="block text-xs">Reason / reference<textarea id="inv-move-reason" rows="2" class="form-control mt-1" maxlength="500" required placeholder="e.g. Purchase invoice #12, controller issued to Station 2"></textarea></label>
     <p class="text-xs inv-muted mt-2">Changes are recorded immediately. Restocking does not automatically create an expense.</p>
     <p id="inv-move-message" role="status" class="text-sm mt-3 inv-error"></p>
@@ -5066,7 +5067,7 @@
   <script defer src="assets/js/accounting-math.js?v=20261027_02"></script>
   <script defer src="assets/js/accounting-admin.js?v=20261220_01"></script>
   <script defer src="assets/js/accounting.js?v=20261220_01"></script>
-  <script defer src="assets/js/inventory.js?v=20261220_02"></script>
+  <script defer src="assets/js/inventory.js?v=20261223_01"></script>
   <script defer src="assets/js/loyalty.js?v=20261222_03"></script>
   <script defer src="assets/vendor/nepali-date-converter-3.4.0.js"></script>
   <script defer src="assets/js/archive-math.js?v=20261117_01"></script>

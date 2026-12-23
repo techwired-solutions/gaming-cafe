@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync('assets/js/inventory.js', 'utf8');
 const ctx = vm.createContext({ window: {}, Intl });
 vm.runInContext(source, ctx);
-const { summary, filterItems, getMenuMatches } = ctx.window.ChillPillInventory;
+const { summary, filterItems, getMenuMatches, isPreOpeningSale } = ctx.window.ChillPillInventory;
 const items = [
   { name: 'Coke', sku: 'DR-1', supplier: 'Local supplier', category: 'Drinks', active: true, quantity: 10, reorder_level: 5, unit_cost: 50 },
   { name: 'Chips', category: 'Snacks', active: true, quantity: 2, reorder_level: 3, unit_cost: 25 },
@@ -49,5 +49,12 @@ for (const match of source.matchAll(/\$\('(inv-[a-z-]+)'\)/g)) assert.ok(html.in
 for (const id of [...html.matchAll(/id="(inv-[^"]+)"/g)].map(match => match[1])) assert.equal(html.split(`id="${id}"`).length - 1, 1, `Duplicate element ${id}`);
 assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261026_inventory.sql', 'utf8').trim()));
 assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261220_inventory_auto_link_and_match.sql', 'utf8').trim()));
+assert.ok(fs.readFileSync('supabase/schema.sql', 'utf8').includes(fs.readFileSync('supabase/migrations/20261223_inventory_billing_date.sql', 'utf8').trim()));
 assert.ok(html.includes('id="inv-profit-preview"'));
-console.log('Passed: stock KPIs, clickable KPI filters, equipment/food categories, low/out/valued/archive/search filters, auto-link migration parity, and profit preview wiring.');
+assert.ok(html.includes('id="inv-move-date"'));
+// Pre-opening backdated sale detection (Redbull added Dec 20, missing sales Dec 11/13/15)
+const redbull = { id: 'rb', created_at: '2026-12-20T10:00:00+05:45' };
+assert.equal(isPreOpeningSale({ movement_type: 'sale', quantity_change: -1, session_id: 's1', created_at: '2026-12-11T15:00:00+05:45' }, redbull, '2026-12-20T10:00:00+05:45'), true);
+assert.equal(isPreOpeningSale({ movement_type: 'sale', quantity_change: -1, session_id: 's2', created_at: '2026-12-20T12:00:00+05:45' }, redbull, '2026-12-20T10:00:00+05:45'), false);
+assert.equal(isPreOpeningSale({ movement_type: 'sale', quantity_change: -1, session_id: 's1', created_at: '2026-12-11T15:00:00+05:45', reversed_at: '2026-12-23T11:00:00+05:45' }, redbull, '2026-12-20T10:00:00+05:45'), false);
+console.log('Passed: stock KPIs, clickable KPI filters, equipment/food categories, low/out/valued/archive/search filters, billing-date tracking, pre-opening sale detection, migration parity, and profit preview wiring.');

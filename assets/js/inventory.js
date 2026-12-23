@@ -1,7 +1,7 @@
 /* Native inventory UI. Uses the same Supabase client and staff login as the console. */
 (function () {
   'use strict';
-  let env, items = [], movements = [], ready = false, loading = false, reload = false, historyLimit = 50, busy = false, isEditingItem = false, activeSugIdx = -1;
+  let env, items = [], movements = [], trackingStarts = new Map(), ready = false, loading = false, reload = false, historyLimit = 50, busy = false, isEditingItem = false, activeSugIdx = -1;
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const number = value => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(Number(value) || 0);
@@ -179,14 +179,60 @@
     $('inv-export').disabled = !ready || !items.length;
     $('inv-add').disabled = !ready;
   }
+  function nepalDateKey(ts) {
+    if (!ts) return '';
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts)); }
+    catch (_) { return ''; }
+  }
+  function isPreOpeningSale(movement, item, startIso) {
+    if (!movement || movement.reversed_at || movement.movement_type !== 'sale' || Number(movement.quantity_change) >= 0 || !movement.session_id) return false;
+    const cutoff = startIso || item?.created_at;
+    if (!cutoff || !movement.created_at) return false;
+    return new Date(movement.created_at).getTime() < new Date(cutoff).getTime();
+  }
   function renderHistory() {
     $('inv-history').innerHTML = movements.map(movement => {
       const item = items.find(row => row.id === movement.item_id);
       const date = new Date(movement.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      return `<tr><td class="whitespace-nowrap">${esc(date)}</td><td>${esc(item?.name || 'Inventory item')}</td><td>${esc(labels[movement.movement_type] || movement.movement_type)}</td><td class="mono font-bold">${Number(movement.quantity_change) > 0 ? '+' : ''}${number(movement.quantity_change)} ${esc(item?.unit || '')}</td><td class="mono">${number(movement.balance_after)}</td><td><strong>${esc(movement.staff_name)}</strong><p class="inv-muted mt-1">${esc(movement.reason)}</p></td></tr>`;
+      const enteredDiffDay = movement.recorded_at && nepalDateKey(movement.recorded_at) !== nepalDateKey(movement.created_at);
+      const enteredNote = enteredDiffDay
+        ? `<p class="text-[10px] inv-muted mt-0.5">Entered ${esc(new Date(movement.recorded_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Kathmandu', day: '2-digit', month: 'short' }))}</p>`
+        : '';
+      const reversed = !!movement.reversed_at;
+      const preOpening = isPreOpeningSale(movement, item, trackingStarts.get(movement.item_id));
+      const badge = reversed
+        ? `<span class="inv-badge ml-1">Restored</span>`
+        : preOpening
+          ? `<span class="inv-badge inv-badge-low ml-1">Before opening stock</span>`
+          : '';
+      const restoreBtn = preOpening && isAdmin()
+        ? `<button type="button" class="inv-button mt-1" style="padding:.15rem .45rem;font-size:.68rem;" data-inv-restore="${esc(movement.id)}">Restore stock</button>`
+        : '';
+      const qtyText = reversed
+        ? `<span class="line-through inv-muted">${Number(movement.quantity_change) > 0 ? '+' : ''}${number(movement.quantity_change)} ${esc(item?.unit || '')}</span>`
+        : `${Number(movement.quantity_change) > 0 ? '+' : ''}${number(movement.quantity_change)} ${esc(item?.unit || '')}`;
+      const revNote = reversed && movement.reversed_by ? `<p class="text-[10px] inv-muted">Restored by ${esc(movement.reversed_by)}</p>` : '';
+      return `<tr><td class="whitespace-nowrap">${esc(date)}${enteredNote}</td><td>${esc(item?.name || 'Inventory item')}</td><td>${esc(labels[movement.movement_type] || movement.movement_type)}${badge}</td><td class="mono font-bold">${qtyText}</td><td class="mono">${number(movement.balance_after)}</td><td><strong>${esc(movement.staff_name)}</strong><p class="inv-muted mt-1">${esc(movement.reason)}</p>${revNote}${restoreBtn}</td></tr>`;
     }).join('');
     $('inv-history-empty').hidden = movements.length > 0;
     $('inv-history-more').hidden = movements.length < historyLimit;
+  }
+  async function loadTrackingStarts() {
+    try {
+      const { data, error } = await env.db()
+        .from('inventory_movements')
+        .select('item_id,created_at,movement_type,reversed_at')
+        .in('movement_type', ['opening', 'restock'])
+        .order('created_at', { ascending: true });
+      if (error) return;
+      const map = new Map();
+      (data || []).forEach(row => {
+        if (row.reversed_at) return;
+        const prev = map.get(row.item_id);
+        if (!prev || new Date(row.created_at) < new Date(prev)) map.set(row.item_id, row.created_at);
+      });
+      trackingStarts = map;
+    } catch (_) {}
   }
   async function loadHistory() {
     const all = [];
@@ -200,6 +246,7 @@
       if (!data || data.length < requested) break;
     }
     movements = all;
+    await loadTrackingStarts();
     renderHistory();
   }
   async function load() {
@@ -292,6 +339,11 @@
     $('inv-move-cost-wrap').hidden = type !== 'restock';
     $('inv-move-cost').disabled = type !== 'restock';
   }
+  function toLocalInputValue(date) {
+    const d = date instanceof Date ? date : new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
   function openMovement(item, trigger) {
     if (!ready || !item.active) return;
     $('inv-move-form').reset(); $('inv-move-message').textContent = '';
@@ -299,6 +351,7 @@
     $('inv-move-balance').textContent = 'Available: ' + number(item.quantity) + ' ' + item.unit + (item.category === 'Gaming equipment' ? ' · Issued: ' + number(item.issued_quantity) : '');
     $('inv-move-type').value = item.category === 'Gaming equipment' ? 'usage' : 'restock';
     $('inv-move-cost').value = item.unit_cost;
+    if ($('inv-move-date')) $('inv-move-date').value = toLocalInputValue(new Date());
     moveType(); showModal('inv-move-modal', trigger);
   }
   async function saveItem(event) {
@@ -327,13 +380,36 @@
     event.preventDefault(); if (busy || !ready || !env.staff()) return;
     busy = true; $('inv-move-save').disabled = true; $('inv-move-message').textContent = '';
     try {
-      const { error } = await env.db().rpc('inventory_adjust_stock', { p_staff_id: env.staff().id, p_item_id: $('inv-move-item').value,
+      const dateVal = $('inv-move-date')?.value || '';
+      const effectiveAt = dateVal ? new Date(dateVal).toISOString() : null;
+      const baseArgs = { p_staff_id: env.staff().id, p_item_id: $('inv-move-item').value,
         p_type: $('inv-move-type').value, p_quantity: Number($('inv-move-qty').value), p_reason: $('inv-move-reason').value.trim(),
-        p_unit_cost: $('inv-move-type').value === 'restock' ? Number($('inv-move-cost').value) : null });
+        p_unit_cost: $('inv-move-type').value === 'restock' ? Number($('inv-move-cost').value) : null };
+      let { error } = await env.db().rpc('inventory_adjust_stock', effectiveAt ? { ...baseArgs, p_effective_at: effectiveAt } : baseArgs);
+      if (error && ['PGRST202', '42883'].includes(error.code) && effectiveAt) {
+        ({ error } = await env.db().rpc('inventory_adjust_stock', baseArgs));
+      }
       if (error) throw error;
       $('inv-move-modal').classList.remove('show'); await load(); env.toast('Stock movement recorded.');
     } catch (error) { $('inv-move-message').textContent = error.message; }
     finally { busy = false; $('inv-move-save').disabled = false; }
+  }
+  async function restoreSaleMovement(movementId) {
+    if (busy || !ready || !isAdmin() || !movementId) return;
+    if (typeof confirm === 'function' && !confirm('Restore this wrongly deducted pre-opening stock quantity back to inventory?')) return;
+    busy = true;
+    try {
+      const { error } = await env.db().rpc('inventory_reverse_sale_movement', { p_staff_id: env.staff().id, p_movement_id: movementId });
+      if (error) throw error;
+      await load();
+      env.toast('Stock restored to inventory.');
+    } catch (error) {
+      env.toast(['PGRST202', '42883'].includes(error.code)
+        ? 'Run supabase/migrations/20261223_inventory_billing_date.sql in Supabase SQL Editor first.'
+        : 'Could not restore stock: ' + error.message);
+    } finally {
+      busy = false;
+    }
   }
   function exportStock() {
     const stockStatus = $('inv-stock-filter').value;
@@ -370,6 +446,10 @@
       if (button.dataset.invAction === 'edit') openItem(item, button);
       else if (button.dataset.invAction === 'stock') openMovement(item, button);
       else { $('inv-history-filter').value = item.id; historyLimit = 50; try { await loadHistory(); $('inv-history-filter').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (error) { status(error.message, true); } }
+    });
+    $('inv-history').addEventListener('click', event => {
+      const btn = event.target.closest('button[data-inv-restore]');
+      if (btn) restoreSaleMovement(btn.dataset.invRestore);
     });
     $('inv-name').addEventListener('input', () => { renderMenuSuggestions($('inv-name').value); autoMatchMenuField(); });
     ['inv-menu', 'inv-cost', 'inv-units-per-sale', 'inv-category'].forEach(id => {
@@ -429,5 +509,5 @@
       catch (error) { status('Could not copy setup SQL. Use the download link instead.', true); }
     });
   }
-  window.ChillPillInventory = { init, load, summary, filterItems, getMenuMatches, items: () => items, refreshMenu: () => { if (env && ready) render(); } };
+  window.ChillPillInventory = { init, load, summary, filterItems, getMenuMatches, isPreOpeningSale, items: () => items, refreshMenu: () => { if (env && ready) render(); } };
 })();
