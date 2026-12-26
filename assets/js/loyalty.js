@@ -1,6 +1,7 @@
 /* Native hourly loyalty. Awards, pause intervals and reward spending are database-owned. */
 (function(){'use strict';
  let env,visits=[],rewards=[],profiles=[],adjustments=[],ready=false,profilesReady=false,adjustmentsReady=false,quote=null,selected=null,opening=0,loading=false,queued=false,activeFilter='all',editingBusy=false;
+ const debounce=(fn,wait=180)=>{let t=null;return (...args)=>{clearTimeout(t);t=setTimeout(()=>fn(...args),wait);};};
  const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'रु '+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  const duration=n=>`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;
@@ -458,7 +459,7 @@
  }
  function init(context){
   env=context;
-  $('loyalty-search')?.addEventListener('input',render);
+  $('loyalty-search')?.addEventListener('input',debounce(render,180));
   $('loyalty-refresh')?.addEventListener('click',load);
   $('loyalty-kpis')?.addEventListener('click',e=>{const card=e.target.closest('[data-loyalty-kpi]');if(card)setFilter(card.dataset.loyaltyKpi);});
   document.querySelectorAll('[data-loyalty-chip]').forEach(chip=>chip.addEventListener('click',()=>{activeFilter=chip.dataset.loyaltyChip;render();}));

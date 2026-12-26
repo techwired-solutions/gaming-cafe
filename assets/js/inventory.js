@@ -6,6 +6,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const number = value => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(Number(value) || 0);
   const money = value => 'रु ' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const debounce = (fn, wait = 180) => { let t = null; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); }; };
   const isAdmin = () => env?.staff()?.role === 'admin';
   const labels = { opening: 'Opening stock', restock: 'Restock', usage: 'Issue / use', waste: 'Damage / waste', adjustment: 'Stocktake', sale: 'Menu sale', return: 'Return' };
   function hideMenuSuggestions() {
@@ -427,7 +428,7 @@
     $('inv-refresh').addEventListener('click', load);
     $('inv-export').addEventListener('click', exportStock);
     $('inv-add').addEventListener('click', event => openItem(null, event.currentTarget));
-    $('inv-search').addEventListener('input', render);
+    $('inv-search').addEventListener('input', debounce(render, 180));
     ['inv-category-filter','inv-stock-filter'].forEach(id => $(id).addEventListener('change', render));
     $('inv-kpis')?.addEventListener('click', event => {
       const card = event.target.closest('[data-inv-kpi]');
@@ -451,7 +452,8 @@
       const btn = event.target.closest('button[data-inv-restore]');
       if (btn) restoreSaleMovement(btn.dataset.invRestore);
     });
-    $('inv-name').addEventListener('input', () => { renderMenuSuggestions($('inv-name').value); autoMatchMenuField(); });
+    const debouncedInvSuggest = debounce(() => renderMenuSuggestions($('inv-name').value), 120);
+    $('inv-name').addEventListener('input', () => { debouncedInvSuggest(); autoMatchMenuField(); });
     ['inv-menu', 'inv-cost', 'inv-units-per-sale', 'inv-category'].forEach(id => {
       $(id)?.addEventListener('input', updateProfitPreview);
       $(id)?.addEventListener('change', updateProfitPreview);

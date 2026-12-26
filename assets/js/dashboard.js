@@ -29,6 +29,13 @@
   let sessionStatusActiveOption = null;
 
   // ---------- helpers ----------
+  function debounce(fn, wait = 180) {
+    let timer = null;
+    return function (...args) {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(this, args), wait);
+    };
+  }
   // Nepalese Rupee — Intl has no built-in "रु" symbol output, so this
   // formats the number plainly and prefixes it by hand. Name kept as
   // `inr` since it's just an internal identifier used everywhere below.
@@ -685,8 +692,9 @@
 
     const searchInput = document.getElementById("unpaid-modal-search");
     if (searchInput) {
+      const debouncedUnpaidSearch = debounce((val) => renderUnpaidBillsModal(val), 180);
       searchInput.addEventListener("input", (e) => {
-        renderUnpaidBillsModal(e.target.value);
+        debouncedUnpaidSearch(e.target.value);
       });
     }
 
@@ -1984,10 +1992,11 @@
     }
 
     // Reposition on scroll/resize so it stays anchored
+    const debouncedFrSuggest = debounce(() => renderSuggestions(searchInput.value), 120);
     searchInput.addEventListener("focus", () => { renderSuggestions(searchInput.value); });
     searchInput.addEventListener("input", () => {
       row.dataset.isCustom = "false";
-      renderSuggestions(searchInput.value);
+      debouncedFrSuggest();
       updateFrRow(row);
       notify();
     });
@@ -2526,13 +2535,14 @@
       });
     });
 
-    // Real-time Search input
+    // Real-time Search input (debounced to avoid re-rendering hundreds of items per keystroke)
     const searchInp = document.getElementById("menu-search-input");
     if (searchInp) {
-      searchInp.addEventListener("input", () => {
+      const debouncedMenuSearch = debounce(() => {
         menuSearchQuery = searchInp.value.trim().toLowerCase();
         renderMenu();
-      });
+      }, 180);
+      searchInp.addEventListener("input", debouncedMenuSearch);
     }
   }
 
@@ -4509,14 +4519,34 @@
     });
   }
 
-  function renderRecordsList() {
+  const RECORDS_PAGE_SIZE = 50;
+  let recordsVisibleCount = RECORDS_PAGE_SIZE;
+
+  function renderRecordsList(options = {}) {
     const listEl = document.getElementById("records-list");
     const emptyEl = document.getElementById("empty-records");
     if (!listEl) return;
+    if (options.resetPage) recordsVisibleCount = RECORDS_PAGE_SIZE;
     const filtered = getFilteredRecords();
-    syncCardList(listEl, filtered);
+    const visible = filtered.slice(0, recordsVisibleCount);
+    syncCardList(listEl, visible);
     updateRecordsFilterIndicator(filtered.length, records.length);
     renderRecordsUnpaidSummary(filtered);
+    const pagWrap = document.getElementById("records-pagination");
+    const pagInfo = document.getElementById("records-page-info");
+    const moreBtn = document.getElementById("records-load-more");
+    const allBtn = document.getElementById("records-show-all");
+    if (pagWrap) {
+      const hasMore = filtered.length > visible.length;
+      pagWrap.classList.toggle("hidden", filtered.length <= RECORDS_PAGE_SIZE);
+      if (pagInfo) pagInfo.textContent = `Showing ${visible.length} of ${filtered.length} records`;
+      if (moreBtn) {
+        moreBtn.classList.toggle("hidden", !hasMore);
+        const remaining = filtered.length - visible.length;
+        moreBtn.textContent = `Show ${Math.min(RECORDS_PAGE_SIZE, remaining)} more`;
+      }
+      if (allBtn) allBtn.classList.toggle("hidden", !hasMore);
+    }
     if (emptyEl) {
       emptyEl.classList.toggle("hidden", filtered.length > 0);
       const titleP = emptyEl.querySelector("p.font-semibold");
@@ -4527,26 +4557,40 @@
   }
 
   function initRecordsFilter() {
+    document.getElementById("records-load-more")?.addEventListener("click", () => {
+      recordsVisibleCount += RECORDS_PAGE_SIZE;
+      renderRecordsList();
+    });
+    document.getElementById("records-show-all")?.addEventListener("click", () => {
+      recordsVisibleCount = Math.max(records.length, RECORDS_PAGE_SIZE);
+      renderRecordsList();
+    });
     const searchInput = document.getElementById("records-search-input");
     if (searchInput) {
+      const debouncedRecordsSearch = debounce((val) => {
+        recordsSearchQuery = val.trim();
+        renderRecordsList({ resetPage: true });
+      }, 180);
       searchInput.addEventListener("input", (e) => {
-        recordsSearchQuery = e.target.value.trim();
-        renderRecordsList();
+        debouncedRecordsSearch(e.target.value);
       });
     }
 
     const custInput = document.getElementById("records-customer-filter");
     const custClearBtn = document.getElementById("records-customer-clear");
     if (custInput) {
-      custInput.addEventListener("input", (e) => {
-        recordsFilterCustomer = e.target.value.trim();
+      const debouncedCustFilter = debounce((val) => {
+        recordsFilterCustomer = val.trim();
         if (custClearBtn) custClearBtn.classList.toggle("hidden", !recordsFilterCustomer);
-        renderRecordsList();
+        renderRecordsList({ resetPage: true });
+      }, 180);
+      custInput.addEventListener("input", (e) => {
+        debouncedCustFilter(e.target.value);
       });
       custInput.addEventListener("change", (e) => {
         recordsFilterCustomer = e.target.value.trim();
         if (custClearBtn) custClearBtn.classList.toggle("hidden", !recordsFilterCustomer);
-        renderRecordsList();
+        renderRecordsList({ resetPage: true });
       });
     }
     if (custClearBtn) {
@@ -8028,23 +8072,39 @@
   async function fetchTournamentFinances() {
     if (!window.sb) return;
     try {
-      const [tRes, pRes] = await Promise.all([
+      const fetchAllPlayers = async () => {
+        const rows = [];
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await window.sb
+            .from("tournament_players")
+            .select("id, tournament_id, payment_status, status")
+            .order("id")
+            .range(offset, offset + 999);
+          if (error) throw error;
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+        return rows;
+      };
+      const [tRes, pList] = await Promise.all([
         window.sb
           .from("tournaments")
           .select("id, title, name, game, status, start_date, created_at, entry_fee, max_players, cash_prizes_paid, expenses_amount, expenses_notes")
           .order("created_at", { ascending: false }),
-        window.sb
-          .from("tournament_players")
-          .select("id, tournament_id, payment_status, status")
+        fetchAllPlayers()
       ]);
       if (tRes.error) throw tRes.error;
       const tList = tRes.data || [];
-      const pList = pRes.data || [];
+      // O(T + P) lookup map instead of filtering all players per tournament (N+1 scan).
+      const paidCountByTournament = new Map();
+      for (const p of pList) {
+        if (p.payment_status === "paid" || p.status === "confirmed") {
+          paidCountByTournament.set(p.tournament_id, (paidCountByTournament.get(p.tournament_id) || 0) + 1);
+        }
+      }
 
       tournamentsFinancials = tList.map((t) => {
-        const paidPlayers = pList.filter(
-          (p) => p.tournament_id === t.id && (p.payment_status === "paid" || p.status === "confirmed")
-        ).length;
+        const paidPlayers = paidCountByTournament.get(t.id) || 0;
         const entryFee = Number(t.entry_fee) || 0;
         const grossFees = paidPlayers * entryFee;
         const cashPrizes = Number(t.cash_prizes_paid) || 0;
@@ -10086,7 +10146,7 @@
       }
     });
 
-    document.getElementById("booking-search").addEventListener("input", renderBookings);
+    document.getElementById("booking-search").addEventListener("input", debounce(renderBookings, 180));
     document.getElementById("notification-button").addEventListener("click", () => {
       const panel = document.getElementById("notification-panel");
       const isHidden = panel.classList.toggle("hidden");
@@ -10159,10 +10219,11 @@
         let addedCount = 0;
         let updatedCount = 0;
         const toInsert = [];
+        const toUpdate = [];
 
         for (const item of standardItems) {
           const itemSupplier = item.supplier || "chillpill";
-          const existing = menuItems.find(m => 
+          const existing = menuItems.find(m =>
             (m.name || "").trim().toLowerCase() === item.name.trim().toLowerCase() &&
             (m.supplier || "chillpill") === itemSupplier
           );
@@ -10175,12 +10236,17 @@
               supplier: itemSupplier
             });
           } else if (Number(existing.price) !== Number(item.price) || existing.category !== item.category) {
-            const { error: updErr } = await window.sb.from("menu_items").update({
-              price: item.price,
-              category: item.category
-            }).eq("id", existing.id);
-            if (!updErr) updatedCount++;
+            toUpdate.push({ id: existing.id, price: item.price, category: item.category });
           }
+        }
+
+        // Batch updates in parallel chunks instead of sequential N+1 requests.
+        for (let i = 0; i < toUpdate.length; i += 15) {
+          const batch = toUpdate.slice(i, i + 15);
+          const results = await Promise.allSettled(
+            batch.map(u => window.sb.from("menu_items").update({ price: u.price, category: u.category }).eq("id", u.id))
+          );
+          results.forEach(r => { if (r.status === "fulfilled" && !r.value.error) updatedCount++; });
         }
 
         if (toInsert.length > 0) {
@@ -10452,14 +10518,20 @@ Here is the menu image:`;
         let successCount = 0;
         let failCount = 0;
 
-        for (const item of parsedItems) {
-          const { error } = await window.sb.from("menu_items").insert(item);
-          if (error) {
-            // Try fallback without supplier column
-            const { error: e2 } = await window.sb.from("menu_items").insert({ name: item.name, price: item.price, category: item.category });
-            if (e2) failCount++; else successCount++;
+        // Bulk insert in chunks of 50 instead of one request per item (fixes N+1 import).
+        for (let i = 0; i < parsedItems.length; i += 50) {
+          const chunk = parsedItems.slice(i, i + 50);
+          const { error } = await window.sb.from("menu_items").insert(chunk);
+          if (!error) {
+            successCount += chunk.length;
           } else {
-            successCount++;
+            const stripped = chunk.map(it => ({ name: it.name, price: it.price, category: it.category }));
+            const { error: e2 } = await window.sb.from("menu_items").insert(stripped);
+            if (!e2) {
+              successCount += stripped.length;
+            } else {
+              failCount += chunk.length;
+            }
           }
         }
 

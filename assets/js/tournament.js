@@ -7,6 +7,14 @@
 (function initTournamentModule() {
   "use strict";
 
+  function debounce(fn, wait = 180) {
+    let timer = null;
+    return function (...args) {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(this, args), wait);
+    };
+  }
+
   // ── State ────────────────────────────────────────────────────────────────
   let tournaments = [];
   let currentTournament = null;
@@ -558,7 +566,7 @@
     const searchInput = document.getElementById("bc-customer-search");
     if (searchInput && !searchInput._bcWired) {
       searchInput._bcWired = true;
-      searchInput.addEventListener("input", renderBroadcastCustomerList);
+      searchInput.addEventListener("input", debounce(renderBroadcastCustomerList, 180));
     }
 
     // Select All
@@ -717,7 +725,7 @@
       btn.addEventListener("click", () => removePlayer(btn.dataset.pid)));
   }
 
-  document.getElementById("td-reg-search")?.addEventListener("input", renderRegistrationsTab);
+  document.getElementById("td-reg-search")?.addEventListener("input", debounce(renderRegistrationsTab, 180));
 
   document.querySelectorAll(".td-reg-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1588,18 +1596,20 @@
       await rollbackPlayerStats(match, s1, s2, wid);
     }
 
-    // If winner was slotted into subsequent round matches, revert that slot to null
+    // If winner was slotted into subsequent round matches, revert that slot to null in parallel.
     if (wid) {
       const nextRoundMatches = tMatches.filter(m => (m.round_number || 1) > (match.round_number || 1) && m.status !== "completed");
+      const revertOps = [];
       for (const nm of nextRoundMatches) {
         if (nm.player1_id === wid) {
-          await window.sb.from("tournament_matches").update({ player1_id: null }).eq("id", nm.id);
           nm.player1_id = null;
+          revertOps.push(window.sb.from("tournament_matches").update({ player1_id: null }).eq("id", nm.id));
         } else if (nm.player2_id === wid) {
-          await window.sb.from("tournament_matches").update({ player2_id: null }).eq("id", nm.id);
           nm.player2_id = null;
+          revertOps.push(window.sb.from("tournament_matches").update({ player2_id: null }).eq("id", nm.id));
         }
       }
+      if (revertOps.length) await Promise.all(revertOps);
     }
 
     // If this was the Final, revert tournament completion & player honors
@@ -2279,13 +2289,21 @@
     try {
       showToast("Saving and publishing official fixtures...");
 
-      // Update groups on players if group format
+      // Batch group updates: one query per group instead of 2 × N sequential updates.
       if (currentTournament.format !== "knockout") {
+        const playersByGroup = new Map();
         for (const m of ldcCeremonyMatches) {
           const gName = (m.round_name || "").replace("Group ", "");
-          if (m.player1_id && gName) await window.sb.from("tournament_players").update({ group_name: gName }).eq("id", m.player1_id);
-          if (m.player2_id && gName) await window.sb.from("tournament_players").update({ group_name: gName }).eq("id", m.player2_id);
+          if (!gName) continue;
+          if (!playersByGroup.has(gName)) playersByGroup.set(gName, new Set());
+          if (m.player1_id) playersByGroup.get(gName).add(m.player1_id);
+          if (m.player2_id) playersByGroup.get(gName).add(m.player2_id);
         }
+        await Promise.all(
+          Array.from(playersByGroup.entries()).map(([gName, ids]) =>
+            window.sb.from("tournament_players").update({ group_name: gName }).in("id", Array.from(ids))
+          )
+        );
       }
 
       let allMatchesToInsert = [...ldcCeremonyMatches];

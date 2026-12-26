@@ -7,7 +7,7 @@
  const field=(key,label,type='text',options=null,optional=false)=>({key,label,type,options,optional});
  const accounts=[['cash','Cash on hand'],['bank','Bank / QR'],['unclassified','Unclassified']];
  function definitions(type,row){if(type==='partner')return [field('name','Partner name'),field('committed','Committed amount (रु)','number'),field('notes','Notes','text',null,true)];
-  if(type==='expense')return [field('title','Invoice / expense description'),field('vendor','Vendor / employee','text',null,true),field('category','Expense category'),field('kind','Classification','select',[['operating','Operating expense'],['capital','Capital expenditure']]),field('amount','Invoice total (रु)','number'),field('date','Incurred date','date'),field('due_date','Due date','date',null,true),field('notes','Invoice reference / notes','text',null,true),...(row?.accounting_reimbursement_offset!=null?[field('reimbursed','Historical amount already reimbursed (रु)','number')]:[])];
+  if(type==='expense')return [field('kind','Classification','select',[['operating','Operating expense'],['capital','Capital expenditure']]),field('category','Expense category','select',[]),field('title','Invoice / expense description'),field('vendor','Vendor / employee','text',null,true),field('amount','Invoice total (रु)','number'),field('date','Incurred date','date'),field('due_date','Due date','date',null,true),field('notes','Invoice reference / notes','text',null,true),...(row?.accounting_reimbursement_offset!=null?[field('reimbursed','Historical amount already reimbursed (रु)','number')]:[])];
   if(type==='payment')return [field('amount','Amount actually paid (रु)','number'),field('date','Payment date','date'),field('account','Paying account','select',[...accounts,['owner','Staff / owner personal funds']]),field('owner','Personal payer name','text',null,true),field('reference','Payment reference','text',null,true)];
   if(type==='capital')return [field('partner','Partner name'),field('amount','Contributed amount (रु)','number'),field('date','Contribution date','date'),field('account','Receiving account','select',accounts),field('historical','Receipt basis','select',[['true','Historical — already included in opening count'],['false','Actual receipt — update cash / bank books']]),field('notes','Contribution notes','text',null,true)];
   return [field('kind','Transaction classification','select',kinds),field('amount','Amount (रु)','number'),field('date','Transaction date','date'),field('from','Paying account','select',accounts.slice(0,2)),field('to','Receiving account','select',accounts.slice(0,2)),field('party','Owner / partner name','text',null,true),field('reference','Reference / description')];
@@ -39,9 +39,19 @@
   $('ac-admin-void-wrap').hidden=!existing||type==='partner';$('ac-admin-void').checked=false;$('ac-admin-reason').value='';$('ac-admin-message').textContent='';
   const paid=type==='expense'?source.payments.filter(p=>p.expense_id===existing.id&&!p.voided_at).reduce((n,p)=>n+Number(p.amount),0):0;
   $('ac-admin-help').textContent=type==='expense'?`Recorded payments: ${money(paid)}. Paid status is calculated from payment history. Edit/void incorrect payments there, or use Pay to record new money.`:type==='capital'&&value.historical==='true'||type==='payment'&&existing.accounting_historical?'Historical account corrections update classification without replaying money into the current cash/bank balance.':type==='partner'?'Commitments are shared across devices. Renaming a partner also updates their capital contribution records.': 'Changes update the books and retain before/after history. Voiding corrects bookkeeping; it does not execute a cash refund or bank transfer.';
-  $('ac-admin-modal').classList.add('show');state();$('ac-admin-fields').querySelector('input,select')?.focus();
+  $('ac-admin-modal').classList.add('show');if(type==='expense')syncAdminExpenseCategories(value.category);state();$('ac-admin-fields').querySelector('select,input')?.focus();
  }
- function state(){if(!editing)return;const isVoid=$('ac-admin-void').checked;editing.fields.forEach(f=>{const el=$('ac-admin-value-'+f.key);el.required=!isVoid&&!f.optional;el.disabled=isVoid||f.key==='historical'&&!!editing.row;});if(editing.type==='payment'){const owner=!isVoid&&$('ac-admin-value-account').value==='owner';$('ac-admin-value-owner').required=owner;}
+ function syncAdminExpenseCategories(preferred){
+  if(!editing||editing.type!=='expense')return;
+  const kindEl=$('ac-admin-value-kind'),catEl=$('ac-admin-value-category');if(!kindEl||!catEl)return;
+  const mode=kindEl.value==='capital'?'capital':'operating';
+  const base=window.CafeAccounting?.categories?.[mode]||[];
+  const list=preferred&&!base.includes(preferred)?[preferred,...base]:base;
+  const current=preferred??catEl.value;
+  catEl.innerHTML=list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  catEl.value=list.includes(current)?current:(list[0]||'');
+ }
+ function state(){if(!editing)return;const isVoid=$('ac-admin-void').checked;editing.fields.forEach(f=>{const el=$('ac-admin-value-'+f.key);el.required=!isVoid&&!f.optional;el.disabled=isVoid||f.key==='historical'&&!!editing.row;});if(editing.type==='expense')syncAdminExpenseCategories();if(editing.type==='payment'){const owner=!isVoid&&$('ac-admin-value-account').value==='owner';$('ac-admin-value-owner').required=owner;}
   if(editing.type==='transaction'){const k=$('ac-admin-value-kind').value;for(const key of ['from','to']){const shown=key==='from'?['transfer','owner_reimbursement','loan_repayment'].includes(k):['transfer','capital','owner_loan','other_receipt'].includes(k);document.querySelector(`[data-admin-field="${key}"]`).hidden=!shown;} $('ac-admin-value-party').required=!isVoid&&['capital','owner_loan','owner_reimbursement','loan_repayment'].includes(k);}
  }
  function close(){if(busy)return;$('ac-admin-modal').classList.remove('show');editing=null;focusBefore?.focus();}

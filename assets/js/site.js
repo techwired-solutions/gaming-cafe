@@ -301,39 +301,83 @@
     grid.innerHTML = html;
   }
 
+  const PUBLIC_CACHE_KEY = "chillpill_public_cache_v1";
+  const PUBLIC_CACHE_TTL_MS = 10 * 60 * 1000;
+
+  function readPublicCache() {
+    try {
+      const raw = localStorage.getItem(PUBLIC_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  function writePublicCache(patch) {
+    try {
+      const current = readPublicCache() || {};
+      localStorage.setItem(PUBLIC_CACHE_KEY, JSON.stringify({ ...current, ...patch, savedAt: Date.now() }));
+    } catch (_) {}
+  }
+
+  function applySettings(data) {
+    if (!data) return;
+    if (data.cafe_name) live.CAFE_NAME = data.cafe_name;
+    if (data.cafe_tagline) live.CAFE_TAGLINE = data.cafe_tagline;
+    if (data.cafe_location) live.CAFE_LOCATION = data.cafe_location;
+    if (data.cafe_address) live.CAFE_ADDRESS_LINE = data.cafe_address;
+    if (data.opening_hours) live.OPENING_HOURS = data.opening_hours;
+    if (data.whatsapp_number) live.WHATSAPP_NUMBER = data.whatsapp_number;
+    if (data.whatsapp_message) live.WHATSAPP_DEFAULT_MESSAGE = data.whatsapp_message;
+    fillCafeInfo();
+    wireWhatsappLinks();
+  }
+
   async function loadSettings() {
+    const cached = readPublicCache();
+    if (cached?.settings) applySettings(cached.settings);
     if (!window.SUPABASE_CONFIGURED) return;
     try {
       const { data, error } = await window.sb.from("settings").select("*").eq("id", 1).maybeSingle();
       if (error || !data) return;
-      if (data.cafe_name) live.CAFE_NAME = data.cafe_name;
-      if (data.cafe_tagline) live.CAFE_TAGLINE = data.cafe_tagline;
-      if (data.cafe_location) live.CAFE_LOCATION = data.cafe_location;
-      if (data.cafe_address) live.CAFE_ADDRESS_LINE = data.cafe_address;
-      if (data.opening_hours) live.OPENING_HOURS = data.opening_hours;
-      if (data.whatsapp_number) live.WHATSAPP_NUMBER = data.whatsapp_number;
-      if (data.whatsapp_message) live.WHATSAPP_DEFAULT_MESSAGE = data.whatsapp_message;
-      fillCafeInfo();
-      wireWhatsappLinks();
+      applySettings(data);
+      writePublicCache({ settings: data });
     } catch (e) {
       console.warn("[ChillPill] Settings fetch error:", e);
     }
   }
 
   async function loadMenu() {
+    const cached = readPublicCache();
     let items = [];
+    if (Array.isArray(cached?.menu) && cached.menu.length) {
+      items = cached.menu;
+      renderCategorizedMenu(items);
+    }
+
+    // Skip network re-fetch if cached menu is still fresh (SWR TTL).
+    if (cached?.menu && cached.savedAt && Date.now() - cached.savedAt < PUBLIC_CACHE_TTL_MS && items.length) {
+      return;
+    }
 
     if (window.SUPABASE_CONFIGURED) {
       try {
-        const { data, error } = await window.sb
-          .from("menu_items")
-          .select("*")
-          .order("category", { ascending: true })
-          .order("name", { ascending: true });
-
-        if (!error && data && data.length) {
+        const fetched = [];
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await window.sb
+            .from("menu_items")
+            .select("id,name,price,category,supplier")
+            .order("category", { ascending: true })
+            .order("name", { ascending: true })
+            .range(offset, offset + 999);
+          if (error) break;
+          fetched.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+        if (fetched.length) {
           // Exclude station add-ons (like "Extra Joystick") from food menu
-          items = data.filter((item) => item.category !== "Add-ons");
+          items = fetched.filter((item) => item.category !== "Add-ons");
+          writePublicCache({ menu: items });
         }
       } catch (err) {
         console.warn("[ChillPill] Menu fetch error:", err);
